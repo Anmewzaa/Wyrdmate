@@ -9,7 +9,7 @@
 | engine | search s1–s11 + UCI + node limit ([SEARCH.md](SEARCH.md)) |
 | net inference | NNUE พร้อม accumulator แบบ incremental ([NET.md](NET.md)) |
 | datagen / trainer | self-play และ training ด้วย bullet บน GPU ([TRAINING.md](TRAINING.md)) |
-| net 10 รุ่น | `wyrd-i` (ผู้เล่นสร้างข้อมูลเท่านั้น) ถึง `wyrd-ix` แล้วเริ่มเลขใหม่ที่ `wyrd-1` (**ปัจจุบัน**: ≈ +62 / +53 Elo เทียบ wyrd-ix ที่ 10k / 50k จาก 3 ชุดอิสระ ข้อมูลชุดเดียวกันแต่ตัดตำแหน่งซ้ำ D-013) |
+| net 11 รุ่น | `wyrd-i` (ผู้เล่นสร้างข้อมูลเท่านั้น) ถึง `wyrd-ix` แล้วเริ่มเลขใหม่ที่ `wyrd-1` และ `wyrd-1-i` (**ปัจจุบันคือ `wyrd-1-i`**: ≈ +74 / +71 Elo เทียบ wyrd-1 ที่ 10k / 50k จาก 3 ชุดอิสระ ข้อมูลรอบ 10 มากขึ้นต่อรอบ [EVALUATION.md](EVALUATION.md) ข้อ 8.5; `wyrd-1`: ≈ +62 / +53 Elo เทียบ wyrd-ix ที่ 10k / 50k จาก 3 ชุดอิสระ ข้อมูลชุดเดียวกันแต่ตัดตำแหน่งซ้ำ D-013) |
 | เครื่องมือวัดผล | `ab.ps1` (A/B, เวลาเท่ากัน), ladder, เทียบ Stockfish, หน้า `monitor.py` ([EVALUATION.md](EVALUATION.md)) |
 | เว็บเดโม | `web/` + GitHub Pages ใช้ `wyrd-1` เป็นค่าเริ่มต้น |
 | ladder ปัจจุบัน | วัดซ้ำกับ `wyrd-1` + s11 (2026-11-21): 51,200 node = +564 Elo เทียบ 1,600 node; เทียบ Stockfish: 51,200 node ≈ `UCI_Elo` 2290 (หยาบ ใกล้เพดานที่ตั้งไว้ 2300, [EVALUATION.md](EVALUATION.md) ข้อ 6.1) ([EVALUATION.md](EVALUATION.md) ข้อ 5) |
@@ -22,13 +22,13 @@
 |---:|---|---|---|
 | 1 | hidden size (16, 64, 128 เทียบ 32) | **ทำแล้ว** | net ใหญ่ขึ้นไม่คุ้มที่เวลาเท่ากัน คง 32 ([EVALUATION.md](EVALUATION.md) ข้อ 8.1) ยังไม่ได้ลองหลาย hidden layer หรือ feature ละเอียดขึ้น |
 | 2 | ปรับ search ต่อ | เปิดอยู่ | margin ของ futility/delta ปรับแล้วไม่ช่วย ([EVALUATION.md](EVALUATION.md) ข้อ 7.4) reverse futility pruning ทำแล้ว (s11: +62 / +60 Elo ที่เวลาเท่ากัน, [EVALUATION.md](EVALUATION.md) ข้อ 7.6) SEE ทำแล้ว (s10: +97 / +65 Elo ที่ node เท่ากัน, +45 / +30 ที่เวลาเท่ากัน, [EVALUATION.md](EVALUATION.md) ข้อ 7.5) ลอง PVS ครั้งที่ 3 และ aspiration window แล้วไม่รับ (ข้อ 7.3, 7.7) ที่เหลือ: TT ข้ามตา, ปรับ threshold ของ SEE, razoring, ปรับ LMR ([SEARCH.md](SEARCH.md) ข้อ 10) |
-| 3 | datagen คุณภาพสูงขึ้น | **ทำแล้ว** | 20,000 node ต่อ move (`r7b`) ได้ +22 / +14 Elo ที่ 10k / 50k ไม่ผ่านเกณฑ์ ไม่รับ ([EVALUATION.md](EVALUATION.md) ข้อ 8.2) ยังไม่ได้ลองข้อมูลมากขึ้นต่อรอบ |
+| 3 | datagen คุณภาพสูงขึ้น | **ทำแล้ว** | 20,000 node ต่อ move (`r7b`) ได้ +22 / +14 Elo ที่ 10k / 50k ไม่ผ่านเกณฑ์ ไม่รับ ([EVALUATION.md](EVALUATION.md) ข้อ 8.2) ลองข้อมูลมากขึ้นต่อรอบแล้ว (รอบ 10: 42,000 เกม ได้ `wyrd-1-i` ≈ +74 / +71 Elo, ข้อ 8.5) |
 | 4 | distillation | ยังไม่ทำ | เทรน net ใหญ่ของเราเองเป็นครูให้ net เล็ก (ยังอยู่ในแนว self-play ต้องบันทึกที่มาตามกฎเหล็กข้อ 1) |
 | 5 | input feature ที่ฉลาดขึ้น (เช่น king buckets) | ยังไม่ทำ | แลกกับ RAM |
 | 6 | วัด Stockfish ใหม่ | **ทำแล้ว** | wyrd-1 + s11 ([EVALUATION.md](EVALUATION.md) ข้อ 6.1) ถ้าจะวัดต่อ เพิ่ม `UCI_Elo` สูงกว่า 2300 เพราะ 51,200 node ใกล้เพดาน |
 | 7 | **firmware `no_std`** | **เลื่อนไว้ ยังไม่มีบอร์ด ESP32** | ดูข้อ 3 |
 
-ผลข้อ 3: ข้อมูลคุณภาพสูงขึ้นไม่ช่วยพอจะผ่านเกณฑ์ วงวน self-play เริ่มตัน ลำดับที่แนะนำต่อ: search ต่อ (ข้อ 2) หรือไปทำ firmware
+ผลข้อ 3: ข้อมูลคุณภาพสูงขึ้น (node ต่อ move มากขึ้น) ไม่ช่วยพอจะผ่านเกณฑ์ แต่ข้อมูลปริมาณมากขึ้นช่วยจริง (รอบ 10) วงวน self-play จึงยังไม่ตัน ลำดับที่แนะนำต่อ: search ต่อ (ข้อ 2) หรือไปทำ firmware
 
 ## 3. firmware (เลื่อนไว้)
 

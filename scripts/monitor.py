@@ -308,6 +308,7 @@ tick();setInterval(tick,3000);
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--host", default="127.0.0.1", help="bind address; 0.0.0.0 makes the page reachable from the LAN")
     ap.add_argument("--superbatches", type=int, default=200, help="total superbatches of the training run (for the percentage)")
     args = ap.parse_args()
 
@@ -329,7 +330,7 @@ def main():
         def log_message(self, *a):
             pass
 
-    srv = ThreadingHTTPServer(("127.0.0.1", args.port), H)
+    srv = ThreadingHTTPServer((args.host, args.port), H)
     print(f"Wyrdmate monitor: http://localhost:{args.port}  (Ctrl+C to stop)")
     srv.serve_forever()
 

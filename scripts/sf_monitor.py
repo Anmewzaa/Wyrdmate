@@ -147,6 +147,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--log", default=os.path.join(ROOT, "logs", "sf-gauntlet-w1.txt"))
     ap.add_argument("--port", type=int, default=8766)
+    ap.add_argument("--host", default="127.0.0.1", help="bind address; 0.0.0.0 makes the page reachable from the LAN")
     a = ap.parse_args()
     started = time.time()
 
@@ -166,7 +167,7 @@ def main():
             pass
 
     print("SF monitor on http://localhost:%d (log %s)" % (a.port, a.log))
-    ThreadingHTTPServer(("127.0.0.1", a.port), H).serve_forever()
+    ThreadingHTTPServer((a.host, a.port), H).serve_forever()
 
 
 if __name__ == "__main__":
