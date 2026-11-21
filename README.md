@@ -92,7 +92,7 @@ cargo build --release -p wyrdmate-engine
 
 ```text
 uci
-setoption name EvalFile value nets/wyrd-1.bin       # the trained net (omit for the material-only baseline)
+setoption name EvalFile value nets/wyrd-1-i.bin       # the trained net (omit for the material-only baseline)
 setoption name Nodes value 5000                      # strength: fewer nodes = weaker
 position startpos moves e2e4 e7e5
 go
@@ -125,7 +125,7 @@ You need Rust (stable). Training also needs an NVIDIA GPU with the CUDA Toolkit;
 
 ```bash
 cargo test -p wyrdmate-engine                  # engine tests
-cargo run --release -p wyrdmate-engine --example validate -- nets/wyrd-1.bin data/some.txt   # net vs stored scores
+cargo run --release -p wyrdmate-engine --example validate -- nets/wyrd-1-i.bin data/some.txt   # net vs stored scores
 ```
 
 One round of the loop (see the [training guide](docs/TRAINING.md) for what each step does):
