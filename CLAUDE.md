@@ -19,9 +19,9 @@ Don't re-open them unless the user does. For a file-by-file tour read
 > Failed round-7 candidates `r7a` (5,000 nodes/move, s9 data) and `r7b` (20,000 nodes/move) were NOT accepted. Provenance and failed experiments: `nets/RECORDS.md`; training recipe: decision D-010.
 > Results are only vs our own earlier versions, never vs outside engines.
 > The NNUE accumulator is incremental (same results as from-scratch, ~30% faster search).
-> Strength levels (ladder) are measured with wyrd-vi + s10 (not re-measured with wyrd-vii): relative Elo per node limit (docs/EVALUATION.md section 5).
-> Measured vs Stockfish sf_19 (strength-limited, ruler only, NOT a training teacher) only with wyrd-iv + s6, not re-measured:
-> 51,200 nodes ~ `UCI_Elo` 1530 (rough, docs/EVALUATION.md section 6).
+> Strength levels (ladder) re-measured 2026-11-21 with wyrd-1 + s11: relative Elo per node limit (docs/EVALUATION.md section 5).
+> Measured vs Stockfish sf_19 (strength-limited, ruler only, NOT a training teacher) with wyrd-1 + s11 on 2026-11-21: 51,200 nodes ~ `UCI_Elo` 2290
+> (rough, near the top of the tested range 1320-2300; the run script was rewritten from the docs, not the original; not comparable with the old wyrd-iv + s6 figure of ~1530; docs/EVALUATION.md section 6.1).
 > Search is at s11 (docs/SEARCH.md section 9). s9 added futility, delta pruning and check extension on top of s6 (~29% slower per node,
 > still beats s6 at equal time, docs/EVALUATION.md section 7.2); s10 added SEE (static exchange evaluation) in move ordering and quiescence
 > (+97 / +65 Elo vs s9 at equal nodes 10k / 50k, +45 / +30 at equal time, section 7.5); s11 adds reverse futility pruning, which is faster
@@ -104,7 +104,7 @@ Don't re-open them unless the user does. For a file-by-file tour read
 - `nets/` — quantised nets plus their records (`RECORDS.md`, rule 1).
 - `docs/` — `NET.md` (what a net is), `STRUCTURE.md` (human tour), `TRAINING.md` (how a net is made),
   `EVALUATION.md` (A/B matches and all measurements), `SEARCH.md`, `ROADMAP.md`, `GLOSSARY.md`, `decisions.md`, `progress/` (chart data + generated SVGs).
-- `scripts/` — `make-progress-svg.ps1`; `dedup.py` (drop repeated positions from datagen text, used for wyrd-1); `monitor.py` (local progress page for datagen/training/matches, read-only); `play.py` + `play.html` (local browser play page, engine vs
+- `scripts/` — `make-progress-svg.ps1`; `dedup.py` (drop repeated positions from datagen text, used for wyrd-1); `monitor.py` (local progress page for datagen/training/matches, read-only); `sf_monitor.py` (same for the Stockfish gauntlet, port 8766); `play.py` + `play.html` (local browser play page, engine vs
   engine too); `pgn-viewer.html` (replays fastchess PGN).
 - `web/` — the engine as WebAssembly (`cdylib`, plain C ABI) + `backend.js` + `build.ps1`/`build.sh` →
   `web/dist`. Not a workspace member (excluded like `firmware/`); engine code is unchanged by it.

@@ -12,7 +12,7 @@
 | net 10 รุ่น | `wyrd-i` (ผู้เล่นสร้างข้อมูลเท่านั้น) ถึง `wyrd-ix` แล้วเริ่มเลขใหม่ที่ `wyrd-1` (**ปัจจุบัน**: ≈ +62 / +53 Elo เทียบ wyrd-ix ที่ 10k / 50k จาก 3 ชุดอิสระ ข้อมูลชุดเดียวกันแต่ตัดตำแหน่งซ้ำ D-013) |
 | เครื่องมือวัดผล | `ab.ps1` (A/B, เวลาเท่ากัน), ladder, เทียบ Stockfish, หน้า `monitor.py` ([EVALUATION.md](EVALUATION.md)) |
 | เว็บเดโม | `web/` + GitHub Pages ใช้ `wyrd-1` เป็นค่าเริ่มต้น |
-| ladder ปัจจุบัน | วัดแล้วกับ `wyrd-vi` + s10 (ยังไม่ได้วัดซ้ำกับ `wyrd-vii`): 51,200 node = +547 Elo เทียบ 1,600 node ([EVALUATION.md](EVALUATION.md) ข้อ 5) |
+| ladder ปัจจุบัน | วัดซ้ำกับ `wyrd-1` + s11 (2026-11-21): 51,200 node = +564 Elo เทียบ 1,600 node; เทียบ Stockfish: 51,200 node ≈ `UCI_Elo` 2290 (หยาบ ใกล้เพดานที่ตั้งไว้ 2300, [EVALUATION.md](EVALUATION.md) ข้อ 6.1) ([EVALUATION.md](EVALUATION.md) ข้อ 5) |
 
 ผลที่เพิ่มต่อรอบ: +115, +81, +31, +64, +47, +34 Elo, รอบ 8 ที่ `wdl` 0.0 ได้ −9 / −12 ไม่รับ แต่ที่ `wdl` 0.1 ได้ +57 / +80 รับเป็น `wyrd-viii` ([EVALUATION.md](EVALUATION.md) ข้อ 8.3) รอบ 9 ได้ `wyrd-ix` ราว +25 (รอบ 7 ลอง 3 ครั้ง: `r7a` และ `r7b` ไม่รับ `r7c` ที่ใช้ข้อมูลจาก s10 ได้รับเป็น `wyrd-vii`) ([TRAINING.md](TRAINING.md) ข้อ 5)
 
@@ -25,7 +25,7 @@
 | 3 | datagen คุณภาพสูงขึ้น | **ทำแล้ว** | 20,000 node ต่อ move (`r7b`) ได้ +22 / +14 Elo ที่ 10k / 50k ไม่ผ่านเกณฑ์ ไม่รับ ([EVALUATION.md](EVALUATION.md) ข้อ 8.2) ยังไม่ได้ลองข้อมูลมากขึ้นต่อรอบ |
 | 4 | distillation | ยังไม่ทำ | เทรน net ใหญ่ของเราเองเป็นครูให้ net เล็ก (ยังอยู่ในแนว self-play ต้องบันทึกที่มาตามกฎเหล็กข้อ 1) |
 | 5 | input feature ที่ฉลาดขึ้น (เช่น king buckets) | ยังไม่ทำ | แลกกับ RAM |
-| 6 | วัด Stockfish ใหม่ | ยังไม่ทำ | ตัวเลขใน [EVALUATION.md](EVALUATION.md) ข้อ 6 เป็นของ wyrd-iv + s6 |
+| 6 | วัด Stockfish ใหม่ | **ทำแล้ว** | wyrd-1 + s11 ([EVALUATION.md](EVALUATION.md) ข้อ 6.1) ถ้าจะวัดต่อ เพิ่ม `UCI_Elo` สูงกว่า 2300 เพราะ 51,200 node ใกล้เพดาน |
 | 7 | **firmware `no_std`** | **เลื่อนไว้ ยังไม่มีบอร์ด ESP32** | ดูข้อ 3 |
 
 ผลข้อ 3: ข้อมูลคุณภาพสูงขึ้นไม่ช่วยพอจะผ่านเกณฑ์ วงวน self-play เริ่มตัน ลำดับที่แนะนำต่อ: search ต่อ (ข้อ 2) หรือไปทำ firmware

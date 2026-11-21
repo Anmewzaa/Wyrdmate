@@ -76,6 +76,7 @@ engine คอมไพล์เป็น WebAssembly (`cdylib` ใช้ C ABI) 
 | ไฟล์ | หน้าที่ |
 |---|---|
 | `ab.ps1` | รัน A/B match ครบขั้นตอน ([EVALUATION.md](EVALUATION.md) ข้อ 3) |
+| `sf_monitor.py` | หน้าเว็บในเครื่อง (`python scripts/sf_monitor.py` แล้วเปิด http://localhost:8766) ดูความคืบหน้าของ gauntlet กับ Stockfish จาก `logs/sf-gauntlet-w1.txt` แบบอ่านอย่างเดียว |
 | `monitor.py` | หน้าเว็บในเครื่อง (`python scripts/monitor.py` แล้วเปิด http://localhost:8765) ดูความคืบหน้า datagen, training และ A/B match จากไฟล์ log แบบอ่านอย่างเดียว มีหน้า `/datagen`, `/train`, `/match` |
 | `make-progress-svg.ps1` | สร้างกราฟใน `docs/progress/` จาก `data.json` |
 | `dedup.py` | ตัดตำแหน่งซ้ำออกจากไฟล์ข้อมูลของ datagen (ใช้สร้างข้อมูลของ `wyrd-1`) |
