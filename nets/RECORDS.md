@@ -114,7 +114,31 @@ Trainer: bullet rev `5d70177680437b7c0ddf958bd4722d95afa78b0c`, batch 16384,
 - Not run: ladder and Stockfish measurements with this net (the ladder in docs/EVALUATION.md section 5 is wyrd-vi + s10).
 - Gain per round: +115, +81, +31, +64, +47, +34.
 
-## wyrd-1-i.bin — ACCEPTED (current best; checkpoint run `r11a`, round 10 data: more games per round, repeated positions removed, wdl 0.1)
+## wyrd-1-ii.bin — ACCEPTED (current best; checkpoint run `r12a`, round 11 data, wdl 0.1)
+
+- Naming: third net of the new numbering (D-013), `wyrd-1-ii`. Accepted by the owner on 2026-11-21 after all six sets passed rule 2 on their own.
+- Tooling: commit `dbad8df` (search s11; datagen and trainer code unchanged since `69d4dcb`). bullet rev `5d70177680437b7c0ddf958bd4722d95afa78b0c`.
+- Data: the deduplicated data of `wyrd-1-i` (`data/r10dedup.txt`, 8,795,946 positions) **plus round 11 made by `wyrd-1-i` with search s11**:
+  12 processes of `wyrdmate-datagen 3500 5000 <seed> data/r11part<seed>.txt nets/wyrd-1-i.bin` for seeds 151-162 = 42,000 games, 5,000 nodes/move.
+  Merged (old data first), `python scripts/dedup.py data/r11all.txt data/r11dedup.txt`: 13,132,841 -> **11,746,246 positions** (round 11 added about 2.95M new ones,
+  about 10.6% were repeats); wins/draws/losses 3,968,631 / 3,689,239 / 4,088,376. Then `bullet-utils convert --from text --threads 4`, `shuffle --mem-used-mb 2048` -> `data/r11dedup.data`.
+  The whole round is `logs/run-round11.ps1` (git-ignored).
+- Training: `wyrdmate-trainer data/r11dedup.data 200 531 16384 0.1 r12a` (`--features cuda`, same recipe as `wyrd-1-i`; one superbatch is about 0.74 epoch). Final running loss 0.003683 (not comparable with other datasets).
+- Match vs `wyrd-1-i` (fastchess, same engine s11, 600 games per set, three independent opening books):
+
+| nodes | book.epd | book2.epd | book3.epd | by hand (mean of 3) |
+|---:|---|---|---|---|
+| 10,000 | +49 +/- 24 (lower bound +24) | +30 +/- 24 (+6) | +42 +/- 25 (+17) | about **+40 +/- 14** |
+| 50,000 | +53 +/- 23 (+30) | +43 +/- 24 (+19) | +58 +/- 22 (+36) | about **+51 +/- 14** |
+
+  All six sets pass rule 2 alone. Raw logs `logs/ab-net-r12a-10000.txt`, `-50000.txt`, `-10000-book2.txt`, `-50000-book2.txt`, `-10000-book3.txt`, `-50000-book3.txt` (git-ignored).
+- Repeat of the same recipe (`r12b`, same data, not copied to `nets/`): 10,000 nodes +14 / +16 / +24 (lower bounds -10 / -8 / -1, none passes alone), 50,000 nodes +29 / +50 / +40 (all pass alone); loss 0.003682.
+  `r12a` and `r12b` differ by about 22 Elo at 10k, larger than the variation seen before (10-25 Elo in the wdl re-test and round 10), so the run-to-run noise is of the same size as the effect.
+  `r12a` was chosen as the better of two, so its figures are optimistic; the mean of both runs is about **+29 (10k) and +45 (50k)**, which is the fairer estimate of what this data gives.
+- Compared with round 10 (about +74 / +71, `wyrd-1-i`) the gain from more data is smaller but still positive: diminishing returns. Not run: ladder and Stockfish with this net.
+- Gain per round: ..., about +74 / +71 (`wyrd-1-i`), then about +40 / +51 (this one; about +29 / +45 averaged over both runs).
+
+## wyrd-1-i.bin — ACCEPTED (previous best, superseded by wyrd-1-ii; checkpoint run `r11a`, round 10 data: more games per round, repeated positions removed, wdl 0.1)
 
 - Naming: second net of the new numbering (D-013), `wyrd-1-i`. Accepted by the owner on 2026-11-21 after 12 sets passed rule 2 on their own.
 - Tooling: commit `ab0d845` (search s11; datagen and trainer code unchanged since `69d4dcb`). bullet `rev 5d70177680437b7c0ddf958bd4722d95afa78b0c`

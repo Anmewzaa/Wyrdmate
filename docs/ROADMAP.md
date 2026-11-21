@@ -9,7 +9,7 @@
 | engine | search s1–s11 + UCI + node limit ([SEARCH.md](SEARCH.md)) |
 | net inference | NNUE พร้อม accumulator แบบ incremental ([NET.md](NET.md)) |
 | datagen / trainer | self-play และ training ด้วย bullet บน GPU ([TRAINING.md](TRAINING.md)) |
-| net 11 รุ่น | `wyrd-i` (ผู้เล่นสร้างข้อมูลเท่านั้น) ถึง `wyrd-ix` แล้วเริ่มเลขใหม่ที่ `wyrd-1` และ `wyrd-1-i` (**ปัจจุบันคือ `wyrd-1-i`**: ≈ +74 / +71 Elo เทียบ wyrd-1 ที่ 10k / 50k จาก 3 ชุดอิสระ ข้อมูลรอบ 10 มากขึ้นต่อรอบ [EVALUATION.md](EVALUATION.md) ข้อ 8.5; `wyrd-1`: ≈ +62 / +53 Elo เทียบ wyrd-ix ที่ 10k / 50k จาก 3 ชุดอิสระ ข้อมูลชุดเดียวกันแต่ตัดตำแหน่งซ้ำ D-013) |
+| net 12 รุ่น | `wyrd-i` (ผู้เล่นสร้างข้อมูลเท่านั้น) ถึง `wyrd-ix` แล้วเริ่มเลขใหม่ที่ `wyrd-1` , `wyrd-1-i` และ `wyrd-1-ii` (**ปัจจุบันคือ `wyrd-1-ii`**: ≈ +40 / +51 Elo เทียบ wyrd-1-i ที่ 10k / 50k จากข้อมูลรอบ 11 กำไรเริ่มลดลง เฉลี่ยสองการเทรน ≈ +29 / +45 [EVALUATION.md](EVALUATION.md) ข้อ 8.6; `wyrd-1-i`: ≈ +74 / +71 Elo เทียบ wyrd-1 ที่ 10k / 50k จาก 3 ชุดอิสระ ข้อมูลรอบ 10 มากขึ้นต่อรอบ [EVALUATION.md](EVALUATION.md) ข้อ 8.5; `wyrd-1`: ≈ +62 / +53 Elo เทียบ wyrd-ix ที่ 10k / 50k จาก 3 ชุดอิสระ ข้อมูลชุดเดียวกันแต่ตัดตำแหน่งซ้ำ D-013) |
 | เครื่องมือวัดผล | `ab.ps1` (A/B, เวลาเท่ากัน), ladder, เทียบ Stockfish, หน้า `monitor.py` ([EVALUATION.md](EVALUATION.md)) |
 | เว็บเดโม | `web/` + GitHub Pages ใช้ `wyrd-1-i` เป็นค่าเริ่มต้น |
 | ladder ปัจจุบัน | วัดซ้ำกับ `wyrd-1-i` + s11 (2026-11-21): 51,200 node = +516 Elo เทียบ 1,600 node (`wyrd-1`: +564); เทียบ Stockfish: 51,200 node ≈ `UCI_Elo` 2290 (หยาบ ใกล้เพดานที่ตั้งไว้ 2300, [EVALUATION.md](EVALUATION.md) ข้อ 6.1) ([EVALUATION.md](EVALUATION.md) ข้อ 5) |
