@@ -1,51 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="940" height="474" viewBox="0 0 940 474" font-family="Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="Wyrdmate · Placed on the Stockfish scale">
-<rect width="940" height="474" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="624" viewBox="0 0 940 624" font-family="Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="Wyrdmate · Placed on the Stockfish scale">
+<rect width="940" height="624" fill="#ffffff"/>
 <text x="24" y="38" font-size="22" font-weight="700" fill="#1f1f1e" text-anchor="start">Wyrdmate · Placed on the Stockfish scale</text>
 <text x="24" y="58" font-size="13" font-weight="400" fill="#6b6a66" text-anchor="start">Approximate UCI_Elo of a strength-limited Stockfish that scores the same against our levels</text>
 <rect x="24" y="72" width="892" height="28" rx="6" fill="#f6f5f0"/>
 <text x="40" y="91" font-size="11" font-weight="400" fill="#1f1f1e" text-anchor="start">Rough: straight-line between Stockfish levels, UCI_Elo is calibrated at a longer time control and is compressed here. Not a standard Elo. Whiskers = about +/-90.</text>
 <rect x="36" y="114" width="14" height="14" rx="3" fill="#2a78d6"/>
-<text x="56" y="126" font-size="12" font-weight="400" fill="#1f1f1e" text-anchor="start">wyrd-iv + search s6</text>
-<rect x="209" y="114" width="14" height="14" rx="3" fill="#898781"/>
-<text x="229" y="126" font-size="12" font-weight="400" fill="#1f1f1e" text-anchor="start">first search (s1)</text>
-<line x1="362.5" y1="168" x2="362.5" y2="418" stroke="#e1e0d9"/>
-<text x="362.5" y="434" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="middle">1300</text>
-<line x1="487.5" y1="168" x2="487.5" y2="418" stroke="#e1e0d9"/>
-<text x="487.5" y="434" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="middle">1400</text>
-<line x1="612.5" y1="168" x2="612.5" y2="418" stroke="#e1e0d9"/>
-<text x="612.5" y="434" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="middle">1500</text>
-<line x1="737.5" y1="168" x2="737.5" y2="418" stroke="#e1e0d9"/>
-<text x="737.5" y="434" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="middle">1600</text>
-<line x1="387.5" y1="158" x2="387.5" y2="418" stroke="#6b6a66" stroke-width="1.2" stroke-dasharray="4 3"/>
-<text x="387.5" y="152" font-size="11" font-weight="700" fill="#6b6a66" text-anchor="middle">SF 1320</text>
-<line x1="612.5" y1="158" x2="612.5" y2="418" stroke="#6b6a66" stroke-width="1.2" stroke-dasharray="4 3"/>
-<text x="612.5" y="152" font-size="11" font-weight="700" fill="#6b6a66" text-anchor="middle">SF 1500</text>
-<line x1="862.5" y1="158" x2="862.5" y2="418" stroke="#6b6a66" stroke-width="1.2" stroke-dasharray="4 3"/>
-<text x="862.5" y="152" font-size="11" font-weight="700" fill="#6b6a66" text-anchor="middle">SF 1700</text>
+<text x="56" y="126" font-size="12" font-weight="400" fill="#1f1f1e" text-anchor="start">wyrd-1 + search s11 (current)</text>
+<rect x="279" y="114" width="14" height="14" rx="3" fill="#898781"/>
+<text x="299" y="126" font-size="12" font-weight="400" fill="#1f1f1e" text-anchor="start">wyrd-iv + search s6</text>
+<line x1="321.74" y1="168" x2="321.74" y2="568" stroke="#e1e0d9"/>
+<text x="321.74" y="584" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="middle">1300</text>
+<line x1="408.7" y1="168" x2="408.7" y2="568" stroke="#e1e0d9"/>
+<text x="408.7" y="584" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="middle">1500</text>
+<line x1="495.65" y1="168" x2="495.65" y2="568" stroke="#e1e0d9"/>
+<text x="495.65" y="584" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="middle">1700</text>
+<line x1="582.61" y1="168" x2="582.61" y2="568" stroke="#e1e0d9"/>
+<text x="582.61" y="584" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="middle">1900</text>
+<line x1="669.57" y1="168" x2="669.57" y2="568" stroke="#e1e0d9"/>
+<text x="669.57" y="584" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="middle">2100</text>
+<line x1="756.52" y1="168" x2="756.52" y2="568" stroke="#e1e0d9"/>
+<text x="756.52" y="584" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="middle">2300</text>
+<line x1="330.43" y1="158" x2="330.43" y2="568" stroke="#6b6a66" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="330.43" y="152" font-size="11" font-weight="700" fill="#6b6a66" text-anchor="middle">SF 1320</text>
+<line x1="408.7" y1="158" x2="408.7" y2="568" stroke="#6b6a66" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="408.7" y="152" font-size="11" font-weight="700" fill="#6b6a66" text-anchor="middle">SF 1500</text>
+<line x1="495.65" y1="158" x2="495.65" y2="568" stroke="#6b6a66" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="495.65" y="152" font-size="11" font-weight="700" fill="#6b6a66" text-anchor="middle">SF 1700</text>
+<line x1="582.61" y1="158" x2="582.61" y2="568" stroke="#6b6a66" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="582.61" y="152" font-size="11" font-weight="700" fill="#6b6a66" text-anchor="middle">SF 1900</text>
+<line x1="669.57" y1="158" x2="669.57" y2="568" stroke="#6b6a66" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="669.57" y="152" font-size="11" font-weight="700" fill="#6b6a66" text-anchor="middle">SF 2100</text>
+<line x1="756.52" y1="158" x2="756.52" y2="568" stroke="#6b6a66" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="756.52" y="152" font-size="11" font-weight="700" fill="#6b6a66" text-anchor="middle">SF 2300</text>
 <rect x="24" y="168" width="892" height="50" fill="#f6f5f0" opacity="0.7"/>
 <text x="36" y="198" font-size="14" font-weight="700" fill="#1f1f1e" text-anchor="start">51,200 nodes</text>
-<rect x="300" y="179" width="350" height="14" rx="3" fill="#2a78d6"/>
-<text x="656" y="190" font-size="11" font-weight="700" fill="#2a78d6" text-anchor="start">~1530</text>
-<rect x="300" y="196.5" width="206" height="9" rx="3" fill="#898781"/>
-<text x="512.25" y="205" font-size="11" font-weight="700" fill="#898781" text-anchor="start">~1415</text>
+<rect x="300" y="179" width="452" height="14" rx="3" fill="#2a78d6"/>
+<text x="758.17" y="190" font-size="11" font-weight="700" fill="#2a78d6" text-anchor="start">~2290</text>
+<rect x="300" y="196.5" width="122" height="9" rx="3" fill="#898781"/>
+<text x="427.74" y="205" font-size="11" font-weight="700" fill="#898781" text-anchor="start">~1530</text>
 <text x="36" y="248" font-size="14" font-weight="700" fill="#1f1f1e" text-anchor="start">25,600 nodes</text>
-<rect x="300" y="229" width="331" height="14" rx="3" fill="#2a78d6"/>
-<text x="637.25" y="240" font-size="11" font-weight="700" fill="#2a78d6" text-anchor="start">~1515</text>
-<rect x="300" y="246.5" width="181" height="9" rx="3" fill="#898781"/>
-<text x="487.25" y="255" font-size="11" font-weight="700" fill="#898781" text-anchor="start">~1395</text>
+<rect x="300" y="229" width="404" height="14" rx="3" fill="#2a78d6"/>
+<text x="710.35" y="240" font-size="11" font-weight="700" fill="#2a78d6" text-anchor="start">~2180</text>
+<rect x="300" y="246.5" width="115" height="9" rx="3" fill="#898781"/>
+<text x="421.22" y="255" font-size="11" font-weight="700" fill="#898781" text-anchor="start">~1515</text>
 <rect x="24" y="268" width="892" height="50" fill="#f6f5f0" opacity="0.7"/>
 <text x="36" y="298" font-size="14" font-weight="700" fill="#1f1f1e" text-anchor="start">12,800 nodes</text>
-<rect x="300" y="279" width="294" height="14" rx="3" fill="#2a78d6"/>
-<text x="599.75" y="290" font-size="11" font-weight="700" fill="#2a78d6" text-anchor="start">~1485</text>
-<text x="306" y="305" font-size="11" font-weight="400" fill="#898781" text-anchor="start">below 1320 (lowest Stockfish setting)</text>
+<rect x="300" y="279" width="357" height="14" rx="3" fill="#2a78d6"/>
+<text x="662.52" y="290" font-size="11" font-weight="700" fill="#2a78d6" text-anchor="start">~2070</text>
+<rect x="300" y="296.5" width="102" height="9" rx="3" fill="#898781"/>
+<text x="408.17" y="305" font-size="11" font-weight="700" fill="#898781" text-anchor="start">~1485</text>
 <text x="36" y="348" font-size="14" font-weight="700" fill="#1f1f1e" text-anchor="start">6,400 nodes</text>
-<rect x="300" y="329" width="138" height="14" rx="3" fill="#2a78d6"/>
-<text x="443.5" y="340" font-size="11" font-weight="700" fill="#2a78d6" text-anchor="start">~1360</text>
-<text x="306" y="355" font-size="11" font-weight="400" fill="#898781" text-anchor="start">below 1320 (lowest Stockfish setting)</text>
+<rect x="300" y="329" width="283" height="14" rx="3" fill="#2a78d6"/>
+<text x="588.61" y="340" font-size="11" font-weight="700" fill="#2a78d6" text-anchor="start">~1900</text>
+<rect x="300" y="346.5" width="48" height="9" rx="3" fill="#898781"/>
+<text x="353.83" y="355" font-size="11" font-weight="700" fill="#898781" text-anchor="start">~1360</text>
 <rect x="24" y="368" width="892" height="50" fill="#f6f5f0" opacity="0.7"/>
 <text x="36" y="398" font-size="14" font-weight="700" fill="#1f1f1e" text-anchor="start">3,200 nodes</text>
-<text x="306" y="390" font-size="11" font-weight="400" fill="#2a78d6" text-anchor="start">below 1320 (lowest Stockfish setting)</text>
+<rect x="300" y="379" width="239" height="14" rx="3" fill="#2a78d6"/>
+<text x="545.13" y="390" font-size="11" font-weight="700" fill="#2a78d6" text-anchor="start">~1800</text>
 <text x="306" y="405" font-size="11" font-weight="400" fill="#898781" text-anchor="start">below 1320 (lowest Stockfish setting)</text>
-<text x="550" y="456" font-size="12" font-weight="400" fill="#6b6a66" text-anchor="middle">Stockfish UCI_Elo with the same results</text>
-<text x="24" y="462" font-size="10" font-weight="400" fill="#6b6a66" text-anchor="start">Generated from docs/progress/data.json by scripts/make-progress-svg.ps1</text>
+<text x="36" y="448" font-size="14" font-weight="700" fill="#1f1f1e" text-anchor="start">1,600 nodes</text>
+<rect x="300" y="429" width="191" height="14" rx="3" fill="#2a78d6"/>
+<text x="497.3" y="440" font-size="11" font-weight="700" fill="#2a78d6" text-anchor="start">~1690</text>
+<text x="306" y="455" font-size="11" font-weight="400" fill="#898781" text-anchor="start">below 1320 (lowest Stockfish setting)</text>
+<rect x="24" y="468" width="892" height="50" fill="#f6f5f0" opacity="0.7"/>
+<text x="36" y="498" font-size="14" font-weight="700" fill="#1f1f1e" text-anchor="start">800 nodes</text>
+<rect x="300" y="479" width="152" height="14" rx="3" fill="#2a78d6"/>
+<text x="458.17" y="490" font-size="11" font-weight="700" fill="#2a78d6" text-anchor="start">~1600</text>
+<text x="306" y="505" font-size="11" font-weight="400" fill="#898781" text-anchor="start">below 1320 (lowest Stockfish setting)</text>
+<text x="36" y="548" font-size="14" font-weight="700" fill="#1f1f1e" text-anchor="start">400 nodes</text>
+<rect x="300" y="529" width="117" height="14" rx="3" fill="#2a78d6"/>
+<text x="423.39" y="540" font-size="11" font-weight="700" fill="#2a78d6" text-anchor="start">~1520</text>
+<text x="306" y="555" font-size="11" font-weight="400" fill="#898781" text-anchor="start">below 1320 (lowest Stockfish setting)</text>
+<text x="550" y="606" font-size="12" font-weight="400" fill="#6b6a66" text-anchor="middle">Stockfish UCI_Elo with the same results</text>
+<text x="24" y="612" font-size="10" font-weight="400" fill="#6b6a66" text-anchor="start">Generated from docs/progress/data.json by scripts/make-progress-svg.ps1</text>
 </svg>

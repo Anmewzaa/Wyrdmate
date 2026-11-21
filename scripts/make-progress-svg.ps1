@@ -216,7 +216,7 @@ foreach ($r in $rows) {
   $cy = $top + $i * $rowH + $rowH / 2
   if ($i % 2 -eq 0) { A "<rect x=`"24`" y=`"$($top + $i * $rowH)`" width=`"$($W - 48)`" height=`"$rowH`" fill=`"$band`" opacity=`"0.7`"/>" }
   A (T 36 ($cy + 5) 14 $ink "$(([int]$r.nodes).ToString('N0', $inv)) $($ui.nodes)" 'start' '700')
-  $v = $r.s10; $e = $v[0]
+  $v = $r.w1; $e = $v[0]
   Bar (LX 0) (LX $e) $cy 18 $blue
   $lab = "$(Sgn $e)$e $pm $($v[1])"
   if ($e -ge 0) { A (T ((LX $e) + 6) ($cy + 4) 12 $blue $lab 'start' '700') } else { A (T ((LX $e) - 6) ($cy + 4) 12 $blue $lab 'end' '700') }
@@ -269,12 +269,12 @@ Save-Svg $s $W $H $ui.stepsTitle 'docs/progress/search-steps.svg'
 # ---- 5) Our levels on the Stockfish UCI_Elo scale ------------------
 $s = New-Object Text.StringBuilder
 $rows = @($d.stockfish.levels | Sort-Object { -[double]$_.nodes })
-$rowH = 50; $top = 168; $bx0 = 300; $bx1 = 800; $smin = 1250; $smax = 1650
+$rowH = 50; $top = 168; $bx0 = 300; $bx1 = 800; $smin = 1250; $smax = 2400
 function SX($v) { $bx0 + ($v - $smin) / ($smax - $smin) * ($bx1 - $bx0) }
 $by = $top + $rows.Count * $rowH; $H = $by + 56
 Head $ui.sfTitle $ui.sfSub $ui.sfNote
-Legend @(@($blue, $ui.ladderS6), @($gray, $ui.ladderS1))
-for ($v = 1300; $v -le 1600; $v += 100) {
+Legend @(@($blue, $ui.sfCur), @($gray, $ui.ladderS6))
+for ($v = 1300; $v -le 2300; $v += 200) {
   $x = SX $v
   A "<line x1=`"$(F $x)`" y1=`"$top`" x2=`"$(F $x)`" y2=`"$by`" stroke=`"$grid`"/>"
   A (T $x ($by + 16) 11 $mute $v 'middle')
@@ -289,7 +289,7 @@ foreach ($r in $rows) {
   $cy = $top + $i * $rowH + $rowH / 2
   if ($i % 2 -eq 0) { A "<rect x=`"24`" y=`"$($top + $i * $rowH)`" width=`"$($W - 48)`" height=`"$rowH`" fill=`"$band`" opacity=`"0.7`"/>" }
   A (T 36 ($cy + 5) 14 $ink "$(([int]$r.nodes).ToString('N0', $inv)) $($ui.nodes)" 'start' '700')
-  foreach ($ser in @(@('s6', $blue, -7, 14), @('s1', $gray, 8, 9))) {
+  foreach ($ser in @(@('w1', $blue, -7, 14), @('s6', $gray, 8, 9))) {
     $v = $r.($ser[0]); $yy = $cy + $ser[2]
     if ($null -eq $v -or $v -lt 1320) {
       A (T ((SX $smin) + 6) ($yy + 4) 11 $ser[1] $ui.sfBelow 'start')
