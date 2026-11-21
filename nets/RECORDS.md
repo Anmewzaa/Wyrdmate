@@ -164,6 +164,23 @@ Trainer: bullet rev `5d70177680437b7c0ddf958bd4722d95afa78b0c`, batch 16384,
 - One training run only: the run-to-run variation of training is not known. Not run: ladder and Stockfish with this net.
 - Gain per round: +115, +81, +31, +64, +47, +34, +57..+80 (this one comes from the target mix, not from new data: the same data gave -9 / -12 at wdl 0.0).
 
+## wdl re-test on the wyrd-1 data (r10a, r10b, r10c) — NONE ACCEPTED, none copied to `nets/`
+
+- Tooling: commit `7c3005a` (search s11; trainer unchanged). Data: exactly the data of `wyrd-1` (`data/r9dedup.data`, 5,803,975 positions). Training:
+  `wyrdmate-trainer data/r9dedup.data 200 531 16384 <wdl> <id>` (`--features cuda`), one run per row, no fixed seed (the checkpoint init is random as far as known).
+- Final running loss (not comparable across wdl): `r10a` wdl 0.05 = 0.002346, `r10b` wdl 0.15 = 0.004519, `r10c` wdl 0.1 = 0.003171 (`wyrd-1`: 0.003210).
+- Match vs `wyrd-1` (fastchess, same engine s11, 600 games per set, opening book `data/book.epd`, one book only):
+
+| run | wdl | 10,000 nodes | 50,000 nodes |
+|---|---:|---|---|
+| r10a | 0.05 | -4 +/- 24 (lower bound -28) | -26 +/- 23 (-49) |
+| r10b | 0.15 | +12 +/- 25 (-13) | +23 +/- 25 (-1.5) |
+| r10c | 0.1 (same recipe as wyrd-1, a repeat) | +13 +/- 25 (-13) | +27 +/- 23 (+4) |
+
+- None passes rule 2 at both node limits. `r10c` passes at 50k alone, not at 10k; not accepted (rule: a result that passes at one level only needs more games with another opening book first; not done).
+- Main finding: re-training the **same recipe** (`r10c`) gave +13 / +27 Elo against `wyrd-1`, so the run-to-run variation of training is of the same size as the effects measured here (about 10-25 Elo). A net-vs-net difference of that size from a single training run cannot be told apart from noise. `r10b` (0.15) is not different from the repeat; `r10a` (0.05) is not better.
+- Raw logs `logs/ab-net-r10a-10000.txt`, `-50000.txt` and the same for `r10b`, `r10c`; training logs `logs/train-r10a.txt` etc. (git-ignored).
+
 ## wdl experiment on the round-8 data (r8a, r8w1, r8w2, r8w3, r8w4)
 
 Same data and recipe, only the 5th trainer argument changes; all vs `wyrd-vii`, 600 games each (first opening book):

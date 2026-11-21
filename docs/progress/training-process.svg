@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="940" height="978" viewBox="0 0 940 978" font-family="Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="Wyrdmate · Training process">
-<rect width="940" height="978" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="1086" viewBox="0 0 940 1086" font-family="Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="Wyrdmate · Training process">
+<rect width="940" height="1086" fill="#ffffff"/>
 <text x="24" y="38" font-size="22" font-weight="700" fill="#1f1f1e" text-anchor="start">Wyrdmate · Training process</text>
 <text x="24" y="58" font-size="13" font-weight="400" fill="#6b6a66" text-anchor="start">Does each newly trained net beat its opponent? (head-to-head matches)</text>
 <rect x="24" y="70" width="892" height="104" rx="6" fill="#f6f5f0"/>
@@ -104,5 +104,11 @@
 <text x="36" y="880" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="start">wyrd-i · wdl 0.0 · 200 superbatches · vs material eval (baseline): +14 ± 20 (2026-11-19 22:54)</text>
 <text x="36" y="898" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="start">r2b · experiment, wdl 0.3 · round-2 data · vs material eval (baseline): -35 ± 19 (2026-11-19 23:13)</text>
 <text x="36" y="916" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="start">r3a · wdl 0.0 · round-3 data only · vs wyrd-ii (previous net): +63 ± 22 (2026-11-19 23:39)</text>
-<text x="24" y="966" font-size="10" font-weight="400" fill="#6b6a66" text-anchor="start">Generated from docs/progress/data.json by scripts/make-progress-svg.ps1</text>
+<text x="36" y="934" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="start">r10a · wdl 0.05 · wyrd-1 data · 10k nodes · vs wyrd-1 (current net): -4 ± 24 (2026-11-21 21:57)</text>
+<text x="36" y="952" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="start">r10a · wdl 0.05 · wyrd-1 data · 50k nodes · vs wyrd-1 (current net): -26 ± 23 (2026-11-21 21:57)</text>
+<text x="36" y="970" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="start">r10b · wdl 0.15 · wyrd-1 data · 10k nodes · vs wyrd-1 (current net): +12 ± 25 (2026-11-21 21:57)</text>
+<text x="36" y="988" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="start">r10b · wdl 0.15 · wyrd-1 data · 50k nodes · vs wyrd-1 (current net): +23 ± 25 (2026-11-21 21:57)</text>
+<text x="36" y="1006" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="start">r10c · wdl 0.1, repeat of wyrd-1 recipe · wyrd-1 data · 10k nodes · vs wyrd-1 (current net): +13 ± 25 (2026-11-21 21:57)</text>
+<text x="36" y="1024" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="start">r10c · wdl 0.1, repeat of wyrd-1 recipe · wyrd-1 data · 50k nodes · vs wyrd-1 (current net): +27 ± 23 (2026-11-21 21:57)</text>
+<text x="24" y="1074" font-size="10" font-weight="400" fill="#6b6a66" text-anchor="start">Generated from docs/progress/data.json by scripts/make-progress-svg.ps1</text>
 </svg>

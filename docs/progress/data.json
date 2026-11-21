@@ -225,6 +225,66 @@
       "accepted": true,
       "finished": "2026-11-21 21:41",
       "commit": "7f91627"
+    },
+    {
+      "net": "r10a · wdl 0.05 · wyrd-1 data · 10k nodes",
+      "vs": "wyrd-1 (current net)",
+      "elo": -4,
+      "err": 24,
+      "games": 600,
+      "accepted": false,
+      "finished": "2026-11-21 21:57",
+      "commit": "7c3005a"
+    },
+    {
+      "net": "r10a · wdl 0.05 · wyrd-1 data · 50k nodes",
+      "vs": "wyrd-1 (current net)",
+      "elo": -26,
+      "err": 23,
+      "games": 600,
+      "accepted": false,
+      "finished": "2026-11-21 21:57",
+      "commit": "7c3005a"
+    },
+    {
+      "net": "r10b · wdl 0.15 · wyrd-1 data · 10k nodes",
+      "vs": "wyrd-1 (current net)",
+      "elo": 12,
+      "err": 25,
+      "games": 600,
+      "accepted": false,
+      "finished": "2026-11-21 21:57",
+      "commit": "7c3005a"
+    },
+    {
+      "net": "r10b · wdl 0.15 · wyrd-1 data · 50k nodes",
+      "vs": "wyrd-1 (current net)",
+      "elo": 23,
+      "err": 25,
+      "games": 600,
+      "accepted": false,
+      "finished": "2026-11-21 21:57",
+      "commit": "7c3005a"
+    },
+    {
+      "net": "r10c · wdl 0.1, repeat of wyrd-1 recipe · wyrd-1 data · 10k nodes",
+      "vs": "wyrd-1 (current net)",
+      "elo": 13,
+      "err": 25,
+      "games": 600,
+      "accepted": false,
+      "finished": "2026-11-21 21:57",
+      "commit": "7c3005a"
+    },
+    {
+      "net": "r10c · wdl 0.1, repeat of wyrd-1 recipe · wyrd-1 data · 50k nodes",
+      "vs": "wyrd-1 (current net)",
+      "elo": 27,
+      "err": 23,
+      "games": 600,
+      "accepted": false,
+      "finished": "2026-11-21 21:57",
+      "commit": "7c3005a"
     }
   ],
   "loss": [
