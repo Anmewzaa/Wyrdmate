@@ -3,9 +3,9 @@
 <text x="24" y="38" font-size="22" font-weight="700" fill="#1f1f1e" text-anchor="start">Wyrdmate · Strength by node limit</text>
 <text x="24" y="58" font-size="13" font-weight="400" fill="#6b6a66" text-anchor="start">Elo of each level relative to the same search at 1,600 nodes (round-robin, 300 games per pair)</text>
 <rect x="24" y="72" width="892" height="28" rx="6" fill="#f6f5f0"/>
-<text x="40" y="91" font-size="11" font-weight="400" fill="#1f1f1e" text-anchor="start">Wyrd-1 with search s11, measured 2026-11-21 (round-robin, 300 games per pair). Zero = 1,600 nodes of the same version. 100 nodes (floor) is left out.</text>
+<text x="40" y="91" font-size="11" font-weight="400" fill="#1f1f1e" text-anchor="start">Wyrd-1-i with search s11, measured 2026-11-21 (round-robin, 300 games per pair). Zero = 1,600 nodes of the same version. 100 nodes (floor) is left out.</text>
 <rect x="36" y="114" width="14" height="14" rx="3" fill="#2a78d6"/>
-<text x="56" y="126" font-size="12" font-weight="400" fill="#1f1f1e" text-anchor="start">wyrd-1 + search s11 (current)</text>
+<text x="56" y="126" font-size="12" font-weight="400" fill="#1f1f1e" text-anchor="start">wyrd-1-i + search s11 (current)</text>
 <line x1="325.79" y1="146" x2="325.79" y2="542" stroke="#e1e0d9"/>
 <text x="325.79" y="558" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="middle">-300</text>
 <line x1="377.37" y1="146" x2="377.37" y2="542" stroke="#e1e0d9"/>
@@ -28,36 +28,36 @@
 <text x="790" y="558" font-size="11" font-weight="400" fill="#6b6a66" text-anchor="middle">600</text>
 <rect x="24" y="146" width="892" height="44" fill="#f6f5f0" opacity="0.7"/>
 <text x="36" y="173" font-size="14" font-weight="700" fill="#1f1f1e" text-anchor="start">51,200 nodes</text>
-<rect x="480.53" y="159" width="291" height="18" rx="3" fill="#2a78d6"/>
-<text x="777.43" y="172" font-size="12" font-weight="700" fill="#2a78d6" text-anchor="start">+564 ± 27</text>
+<rect x="480.53" y="159" width="266" height="18" rx="3" fill="#2a78d6"/>
+<text x="752.67" y="172" font-size="12" font-weight="700" fill="#2a78d6" text-anchor="start">+516 ± 23</text>
 <text x="36" y="217" font-size="14" font-weight="700" fill="#1f1f1e" text-anchor="start">25,600 nodes</text>
 <rect x="480.53" y="203" width="185" height="18" rx="3" fill="#2a78d6"/>
-<text x="671.18" y="216" font-size="12" font-weight="700" fill="#2a78d6" text-anchor="start">+358 ± 21</text>
+<text x="671.18" y="216" font-size="12" font-weight="700" fill="#2a78d6" text-anchor="start">+358 ± 22</text>
 <rect x="24" y="234" width="892" height="44" fill="#f6f5f0" opacity="0.7"/>
 <text x="36" y="261" font-size="14" font-weight="700" fill="#1f1f1e" text-anchor="start">12,800 nodes</text>
-<rect x="480.53" y="247" width="151" height="18" rx="3" fill="#2a78d6"/>
-<text x="637.65" y="260" font-size="12" font-weight="700" fill="#2a78d6" text-anchor="start">+293 ± 19</text>
+<rect x="480.53" y="247" width="114" height="18" rx="3" fill="#2a78d6"/>
+<text x="600.52" y="260" font-size="12" font-weight="700" fill="#2a78d6" text-anchor="start">+221 ± 17</text>
 <text x="36" y="305" font-size="14" font-weight="700" fill="#1f1f1e" text-anchor="start">6,400 nodes</text>
-<rect x="480.53" y="291" width="92" height="18" rx="3" fill="#2a78d6"/>
-<text x="578.85" y="304" font-size="12" font-weight="700" fill="#2a78d6" text-anchor="start">+179 ± 18</text>
+<rect x="480.53" y="291" width="76" height="18" rx="3" fill="#2a78d6"/>
+<text x="562.35" y="304" font-size="12" font-weight="700" fill="#2a78d6" text-anchor="start">+147 ± 17</text>
 <rect x="24" y="322" width="892" height="44" fill="#f6f5f0" opacity="0.7"/>
 <text x="36" y="349" font-size="14" font-weight="700" fill="#1f1f1e" text-anchor="start">3,200 nodes</text>
-<rect x="480.53" y="335" width="50" height="18" rx="3" fill="#2a78d6"/>
-<text x="536.56" y="348" font-size="12" font-weight="700" fill="#2a78d6" text-anchor="start">+97 ± 17</text>
+<rect x="480.53" y="335" width="47" height="18" rx="3" fill="#2a78d6"/>
+<text x="533.46" y="348" font-size="12" font-weight="700" fill="#2a78d6" text-anchor="start">+91 ± 17</text>
 <text x="36" y="393" font-size="14" font-weight="700" fill="#1f1f1e" text-anchor="start">1,600 nodes</text>
 <rect x="480.53" y="379" width="1" height="18" rx="3" fill="#2a78d6"/>
 <text x="486.53" y="392" font-size="12" font-weight="700" fill="#2a78d6" text-anchor="start">0 ± 16</text>
 <rect x="24" y="410" width="892" height="44" fill="#f6f5f0" opacity="0.7"/>
 <text x="36" y="437" font-size="14" font-weight="700" fill="#1f1f1e" text-anchor="start">800 nodes</text>
-<rect x="440.81" y="423" width="40" height="18" rx="3" fill="#2a78d6"/>
-<text x="434.81" y="436" font-size="12" font-weight="700" fill="#2a78d6" text-anchor="end">-77 ± 18</text>
+<rect x="438.75" y="423" width="42" height="18" rx="3" fill="#2a78d6"/>
+<text x="432.75" y="436" font-size="12" font-weight="700" fill="#2a78d6" text-anchor="end">-81 ± 18</text>
 <text x="36" y="481" font-size="14" font-weight="700" fill="#1f1f1e" text-anchor="start">400 nodes</text>
-<rect x="406.25" y="467" width="74" height="18" rx="3" fill="#2a78d6"/>
-<text x="400.25" y="480" font-size="12" font-weight="700" fill="#2a78d6" text-anchor="end">-144 ± 20</text>
+<rect x="392.33" y="467" width="88" height="18" rx="3" fill="#2a78d6"/>
+<text x="386.33" y="480" font-size="12" font-weight="700" fill="#2a78d6" text-anchor="end">-171 ± 19</text>
 <rect x="24" y="498" width="892" height="44" fill="#f6f5f0" opacity="0.7"/>
 <text x="36" y="525" font-size="14" font-weight="700" fill="#1f1f1e" text-anchor="start">200 nodes</text>
-<rect x="339.72" y="511" width="141" height="18" rx="3" fill="#2a78d6"/>
-<text x="333.72" y="524" font-size="12" font-weight="700" fill="#2a78d6" text-anchor="end">-273 ± 23</text>
+<rect x="327.85" y="511" width="153" height="18" rx="3" fill="#2a78d6"/>
+<text x="321.85" y="524" font-size="12" font-weight="700" fill="#2a78d6" text-anchor="end">-296 ± 25</text>
 <line x1="480.53" y1="146" x2="480.53" y2="542" stroke="#1f1f1e" stroke-width="1.5"/>
 <text x="545" y="580" font-size="12" font-weight="400" fill="#6b6a66" text-anchor="middle">Elo relative to 1,600 nodes</text>
 <text x="24" y="586" font-size="10" font-weight="400" fill="#6b6a66" text-anchor="start">Generated from docs/progress/data.json by scripts/make-progress-svg.ps1</text>

@@ -9,7 +9,7 @@ A tiny chess AI for ESP32-class boards: a Rust engine with a neural evaluation (
 ![NNUE](https://img.shields.io/badge/NNUE-768%E2%86%9232%C3%972%E2%86%921%20%C2%B7%2049%20KB-7c3aed?style=flat-square)
 ![bullet](https://img.shields.io/badge/trained%20with-bullet-22d3ee?style=flat-square)
 ![Target](https://img.shields.io/badge/target-ESP32%20(no__std)-e7352c?style=flat-square)
-![Status](https://img.shields.io/badge/status-net%20wyrd--iv%20%C2%B7%20firmware%20not%20started-f59e0b?style=flat-square)
+![Status](https://img.shields.io/badge/status-net%20wyrd--1--i%20%C2%B7%20firmware%20not%20started-f59e0b?style=flat-square)
 
 </div>
 
@@ -49,7 +49,7 @@ flowchart LR
 | **A match decides, not the loss** | A net is accepted only if it beats the previous one by more than the error margin over hundreds of games. A lower training loss alone proves nothing. |
 | **Reproducible nets** | Every committed net lists the code commit, trainer arguments, and the exact data (seeds, nodes, games) that made it. See [`nets/RECORDS.md`](nets/RECORDS.md). |
 | **Fits an ESP32** | The net is `(768 → 32) × 2 → 1` in int16, about **49 KB**. Inference is integer maths on int16 weights; the `no_std` port is still to do. |
-| **Honest numbers** | Results are Elo against earlier versions of itself, with error margins. Nothing here is measured against outside engines or humans yet. |
+| **Honest numbers** | Results are Elo against earlier versions of itself, with error margins. Outside engines appear only as a rough ruler (a strength-limited Stockfish, never a teacher); nothing is measured against humans yet. |
 
 ## Progress
 
@@ -69,7 +69,7 @@ The search was improved in steps after the nets (see [SEARCH.md](docs/SEARCH.md)
 
 <div align="center">
 
-![Strength by node limit (wyrd-vi, search s10)](docs/progress/ladder.svg)
+![Strength by node limit (wyrd-1-i, search s11)](docs/progress/ladder.svg)
 
 ![What each search step added](docs/progress/search-steps.svg)
 
@@ -77,7 +77,7 @@ The search was improved in steps after the nets (see [SEARCH.md](docs/SEARCH.md)
 
 </div>
 
-Latest accepted net, **`wyrd-1-i`** (round 10: 42,000 games / 4.39M new positions played by `wyrd-1`, merged with all earlier data and deduplicated to 8.80M positions, `wdl 0.1`): about **+74 ± 14 Elo** against `wyrd-1` at 10,000 nodes and **+71 ± 14** at 50,000 (three opening books of 600 games each; all six sets pass on their own, +63 to +85; a second training run of the same recipe gave similar results). The net before it, **`wyrd-1`** (the round 9 data with repeated positions removed, `wdl 0.1`): about **+62 ± 14 Elo** against `wyrd-ix` at 10,000 nodes and **+53 ± 15** at 50,000 (three opening books of 600 games each; all six sets pass on their own, +44 to +70). The net before it, **`wyrd-ix`** (round 9 data, `wdl 0.1`): about **+25 ± 15 Elo** against `wyrd-viii` at 10,000 nodes and **+24 ± 14** at 50,000 (three independent 600-game sets pooled by hand; the sets alone range from +8 to +41, three of six pass on their own). The round before it, **`wyrd-viii`** (round 8 data, trained with `wdl 0.1`): **+57 ± 26 Elo** against `wyrd-vii` at 10,000 nodes and **+80 ± 25** at 50,000 (confirmed on a second opening book: +79 and +63). The gain per round had been shrinking (+115, +81, +31, +64, +47, +34, and -9 / -12 for round 8 at `wdl 0.0`); mixing 10% of the real game result into the training target changed that, while 30-40% hurts a lot. What a net is and how it works: [NET.md](docs/NET.md).
+Latest accepted net, **`wyrd-1-i`** (round 10: 42,000 games / 4.39M new positions played by `wyrd-1`, merged with all earlier data and deduplicated to 8.80M positions, `wdl 0.1`): about **+74 ± 14 Elo** against `wyrd-1` at 10,000 nodes and **+71 ± 14** at 50,000 (three opening books of 600 games each; all six sets pass on their own, +63 to +85; a second training run of the same recipe gave similar results; training the same recipe twice varies by roughly 10-25 Elo, so smaller differences from a single run cannot be trusted). The net before it, **`wyrd-1`** (the round 9 data with repeated positions removed, `wdl 0.1`): about **+62 ± 14 Elo** against `wyrd-ix` at 10,000 nodes and **+53 ± 15** at 50,000 (three opening books of 600 games each; all six sets pass on their own, +44 to +70). The net before it, **`wyrd-ix`** (round 9 data, `wdl 0.1`): about **+25 ± 15 Elo** against `wyrd-viii` at 10,000 nodes and **+24 ± 14** at 50,000 (three independent 600-game sets pooled by hand; the sets alone range from +8 to +41, three of six pass on their own). The round before it, **`wyrd-viii`** (round 8 data, trained with `wdl 0.1`): **+57 ± 26 Elo** against `wyrd-vii` at 10,000 nodes and **+80 ± 25** at 50,000 (confirmed on a second opening book: +79 and +63). The gain per round had been shrinking (+115, +81, +31, +64, +47, +34, and -9 / -12 for round 8 at `wdl 0.0`); mixing 10% of the real game result into the training target changed that, while 30-40% hurts a lot. What a net is and how it works: [NET.md](docs/NET.md).
 Full history, including experiments that failed (a net trained to also fit game results lost to the baseline), is in [`nets/RECORDS.md`](nets/RECORDS.md).
 The charts are generated from [`docs/progress/data.json`](docs/progress/data.json) by `scripts/make-progress-svg.ps1`.
 
@@ -153,9 +153,9 @@ fastchess -engine ... (see CLAUDE.md for the full match recipe) # 4. match new v
 
 ## Status
 
-Working: engine, UCI, data generation, GPU training, NNUE inference, A/B matches, six accepted net generations.
+Working: engine, UCI, data generation, GPU training, NNUE inference, A/B matches, ten accepted nets (`wyrd-ii` to `wyrd-ix`, `wyrd-1`, `wyrd-1-i`).
 Strength levels are measured as relative Elo between our own node limits (100 to 51,200 nodes).
-Measured against Stockfish (strength-limited, used only as a ruler, never as a teacher): the top level (51,200 nodes) plays at roughly Stockfish `UCI_Elo` 1530 with the current search (about 1415 with the first search), a rough figure, not a standard Elo ([EVALUATION.md](docs/EVALUATION.md), section 6; measured with `wyrd-iv`, not re-measured since). The search was improved in eight steps (repeat detection, killer/history ordering, null-move, late move reductions, a 64 KB transposition table, futility pruning, delta pruning, check extension); see [SEARCH.md](docs/SEARCH.md) section 9.
+Measured against Stockfish (strength-limited, used only as a ruler, never as a teacher): the top level (51,200 nodes) plays at roughly Stockfish `UCI_Elo` 2290 with `wyrd-1` and search s11 (about 1530 with the older `wyrd-iv` and search s6; the Stockfish ruler was run with `wyrd-1`, the node-limit ladder above with `wyrd-1-i`), a rough figure close to the top of the tested range (1320-2300), not a standard Elo; the two numbers are not comparable because the net and the search both changed, and the gauntlet script was rewritten from the documentation ([EVALUATION.md](docs/EVALUATION.md), section 6; not re-measured with `wyrd-1-i`). The search was improved in ten steps (repeat detection, killer/history ordering, null-move, late move reductions, a 64 KB transposition table, futility pruning, delta pruning, check extension, static exchange evaluation, reverse futility pruning); several others were tried and not accepted; see [SEARCH.md](docs/SEARCH.md) section 9.
 Not done: the ESP32 firmware (nothing has run on a board yet).
 
 ## License

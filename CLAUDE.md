@@ -19,7 +19,7 @@ Don't re-open them unless the user does. For a file-by-file tour read
 > Failed round-7 candidates `r7a` (5,000 nodes/move, s9 data) and `r7b` (20,000 nodes/move) were NOT accepted. Provenance and failed experiments: `nets/RECORDS.md`; training recipe: decision D-010.
 > Results are only vs our own earlier versions, never vs outside engines.
 > The NNUE accumulator is incremental (same results as from-scratch, ~30% faster search).
-> Strength levels (ladder) re-measured 2026-11-21 with wyrd-1 + s11: relative Elo per node limit (docs/EVALUATION.md section 5).
+> Strength levels (ladder) re-measured 2026-11-21 with wyrd-1-i + s11: relative Elo per node limit (docs/EVALUATION.md section 5).
 > Measured vs Stockfish sf_19 (strength-limited, ruler only, NOT a training teacher) with wyrd-1 + s11 on 2026-11-21: 51,200 nodes ~ `UCI_Elo` 2290
 > (rough, near the top of the tested range 1320-2300; the run script was rewritten from the docs, not the original; not comparable with the old wyrd-iv + s6 figure of ~1530; docs/EVALUATION.md section 6.1).
 > Search is at s11 (docs/SEARCH.md section 9). s9 added futility, delta pruning and check extension on top of s6 (~29% slower per node,
