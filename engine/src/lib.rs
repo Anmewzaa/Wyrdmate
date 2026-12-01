@@ -41,6 +41,69 @@ pub fn legal_moves(board: &Board) -> Vec<Move> {
     v
 }
 
+/// Fixed-capacity move list on the stack (no heap allocation per node). 256 > the 218 legal-move maximum.
+struct MoveList {
+    mv: [Move; 256],
+    key: [i32; 256],
+    len: usize,
+}
+
+impl MoveList {
+    fn new() -> Self {
+        let none = Move { from: Square::A1, to: Square::A1, promotion: None };
+        Self { mv: [none; 256], key: [0; 256], len: 0 }
+    }
+
+    fn push(&mut self, mv: Move) {
+        self.mv[self.len] = mv;
+        self.len += 1;
+    }
+
+    /// All legal moves, in the generator's order (same order as `legal_moves`).
+    fn fill_all(&mut self, board: &Board) {
+        board.generate_moves(|ms| {
+            for m in ms {
+                self.push(m);
+            }
+            false
+        });
+    }
+
+    /// Captures and promotions only (what quiescence searches), in the same relative order as `fill_all`.
+    fn fill_noisy(&mut self, board: &Board) {
+        let enemy = board.colors(!board.side_to_move());
+        board.generate_moves(|ms| {
+            if ms.piece == Piece::Pawn {
+                for m in ms {
+                    if enemy.has(m.to) || m.promotion.is_some() {
+                        self.push(m);
+                    }
+                }
+            } else {
+                for to in ms.to & enemy {
+                    self.push(Move { from: ms.from, to, promotion: None });
+                }
+            }
+            false
+        });
+    }
+
+    /// Stable sort, best (highest) key first, from `key[i]` already filled in.
+    fn sort_by_key_desc(&mut self) {
+        for i in 1..self.len {
+            let (m, k) = (self.mv[i], self.key[i]);
+            let mut j = i;
+            while j > 0 && self.key[j - 1] < k {
+                self.mv[j] = self.mv[j - 1];
+                self.key[j] = self.key[j - 1];
+                j -= 1;
+            }
+            self.mv[j] = m;
+            self.key[j] = k;
+        }
+    }
+}
+
 fn is_capture(board: &Board, mv: Move) -> bool {
     board.colors(!board.side_to_move()).has(mv.to)
 }
@@ -356,14 +419,15 @@ impl Searcher {
             return stand;
         }
         alpha = alpha.max(stand);
-        let mut moves: Vec<Move> = legal_moves(board)
-            .into_iter()
-            .filter(|&m| is_capture(board, m) || m.promotion.is_some())
-            .collect();
-        moves.sort_by_key(|&m| -order_key(board, m));
+        let mut moves = MoveList::new();
+        moves.fill_noisy(board);
+        for i in 0..moves.len {
+            moves.key[i] = order_key(board, moves.mv[i]);
+        }
+        moves.sort_by_key_desc();
         // Delta pruning: even winning the captured piece plus a margin cannot reach alpha.
         let in_check = !board.checkers().is_empty();
-        for mv in moves {
+        for &mv in &moves.mv[..moves.len] {
             if !in_check && mv.promotion.is_none() {
                 let victim = board.piece_on(mv.to).map_or(piece_value(Piece::Pawn), piece_value); // en passant: a pawn
                 if stand + victim + DELTA_MARGIN <= alpha {
@@ -399,13 +463,22 @@ impl Searcher {
     }
 
     fn negamax_node(&mut self, board: &Board, acc: &Option<nnue::Accumulator>, depth: i32, mut alpha: i32, beta: i32, ply: i32) -> i32 {
-        match board.status() {
-            GameStatus::Won => return -MATE + ply,
-            GameStatus::Drawn => return 0,
-            GameStatus::Ongoing => {}
-        }
         if depth <= 0 {
+            match board.status() {
+                GameStatus::Won => return -MATE + ply,
+                GameStatus::Drawn => return 0,
+                GameStatus::Ongoing => {}
+            }
             return self.quiesce(board, acc, alpha, beta, ply);
+        }
+        // Same result as `board.status()`, but the move list is generated once and reused below.
+        let mut moves = MoveList::new();
+        moves.fill_all(board);
+        if moves.len == 0 {
+            return if board.checkers().is_empty() { 0 } else { -MATE + ply };
+        }
+        if board.halfmove_clock() >= 100 {
+            return 0;
         }
         self.tick();
         if self.stopped {
@@ -454,15 +527,18 @@ impl Searcher {
                 }
             }
         }
-        let mut moves = legal_moves(board);
-        moves.sort_by_cached_key(|&m| -self.move_score(board, m, ply, tt_move)); // each score computed once
+        for i in 0..moves.len {
+            moves.key[i] = self.move_score(board, moves.mv[i], ply, tt_move); // each score computed once
+        }
+        moves.sort_by_key_desc();
         let mut best = -INF;
         let mut best_mv: Option<Move> = None;
-        let mut tried_quiet: Vec<Move> = Vec::new();
+        let mut tried_quiet = [moves.mv[0]; 256];
+        let mut n_tried = 0usize;
         // Futility pruning: near the leaves, if the static eval plus a margin is still below
         // alpha, a quiet non-checking move is very unlikely to raise it, so skip it.
         let futile = depth <= FUT_MAX_DEPTH && !in_check && alpha.abs() < MATE - 1_000 && self.eval(board, acc) + FUT_MARGIN * depth <= alpha;
-        for (i, mv) in moves.into_iter().enumerate() {
+        for (i, &mv) in moves.mv[..moves.len].iter().enumerate() {
             let quiet = !is_capture(board, mv) && mv.promotion.is_none();
             let mut next = board.clone();
             next.play_unchecked(mv);
@@ -496,12 +572,13 @@ impl Searcher {
             alpha = alpha.max(score);
             if alpha >= beta {
                 if quiet {
-                    self.reward_cutoff(board, mv, &tried_quiet, depth, ply);
+                    self.reward_cutoff(board, mv, &tried_quiet[..n_tried], depth, ply);
                 }
                 break;
             }
             if quiet {
-                tried_quiet.push(mv);
+                tried_quiet[n_tried] = mv;
+                n_tried += 1;
             }
         }
         let flag = if best >= beta {

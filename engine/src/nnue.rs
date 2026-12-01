@@ -17,6 +17,8 @@ pub const QA: i32 = 255;
 pub const QB: i32 = 64;
 pub const SCALE: i32 = 400;
 const INPUTS: usize = 768;
+/// Largest hidden size supported (fixed-size accumulators: no heap allocation per node).
+pub const MAX_HIDDEN: usize = 128;
 
 pub struct Network {
     hidden: usize,
@@ -29,8 +31,8 @@ pub struct Network {
 /// Hidden-layer sums for both colour views; updated per move instead of rebuilt.
 #[derive(Clone)]
 pub struct Accumulator {
-    white: Vec<i32>,
-    black: Vec<i32>,
+    white: [i32; MAX_HIDDEN],
+    black: [i32; MAX_HIDDEN],
 }
 
 impl Network {
@@ -40,6 +42,9 @@ impl Network {
             return Err(format!("net file too small ({} bytes)", bytes.len()));
         }
         let hidden = (n - 1) / (INPUTS + 3);
+        if hidden > MAX_HIDDEN {
+            return Err(format!("hidden size {hidden} is larger than the supported {MAX_HIDDEN}"));
+        }
         let need = INPUTS * hidden + hidden + 2 * hidden + 1;
         // bullet pads the file to a multiple of 64 bytes (< 32 extra i16)
         if need > n || n - need >= 32 {
@@ -82,28 +87,31 @@ impl Network {
 
     fn add_piece(&self, acc: &mut Accumulator, color: Color, piece: Piece, sq: usize) {
         let (fw, fb) = Self::features(color, piece, sq);
-        for (a, &x) in acc.white.iter_mut().zip(self.weights(fw)) {
+        for (a, &x) in acc.white[..self.hidden].iter_mut().zip(self.weights(fw)) {
             *a += i32::from(x);
         }
-        for (a, &x) in acc.black.iter_mut().zip(self.weights(fb)) {
+        for (a, &x) in acc.black[..self.hidden].iter_mut().zip(self.weights(fb)) {
             *a += i32::from(x);
         }
     }
 
     fn sub_piece(&self, acc: &mut Accumulator, color: Color, piece: Piece, sq: usize) {
         let (fw, fb) = Self::features(color, piece, sq);
-        for (a, &x) in acc.white.iter_mut().zip(self.weights(fw)) {
+        for (a, &x) in acc.white[..self.hidden].iter_mut().zip(self.weights(fw)) {
             *a -= i32::from(x);
         }
-        for (a, &x) in acc.black.iter_mut().zip(self.weights(fb)) {
+        for (a, &x) in acc.black[..self.hidden].iter_mut().zip(self.weights(fb)) {
             *a -= i32::from(x);
         }
     }
 
     /// Accumulators for `board`, computed from scratch.
     pub fn new_accumulator(&self, board: &Board) -> Accumulator {
-        let bias: Vec<i32> = self.feature_bias.iter().map(|&b| i32::from(b)).collect();
-        let mut acc = Accumulator { white: bias.clone(), black: bias };
+        let mut acc = Accumulator { white: [0; MAX_HIDDEN], black: [0; MAX_HIDDEN] };
+        for (i, &b) in self.feature_bias.iter().enumerate() {
+            acc.white[i] = i32::from(b);
+            acc.black[i] = i32::from(b);
+        }
         for color in Color::ALL {
             for piece in Piece::ALL {
                 for sq in board.colors(color) & board.pieces(piece) {
@@ -155,10 +163,13 @@ impl Network {
             let y = x.clamp(0, QA);
             y * y
         };
+        let (w_us, w_them) = self.output_weights.split_at(h);
         let mut out: i32 = 0;
-        for i in 0..h {
-            out += screlu(us[i]) * i32::from(self.output_weights[i]);
-            out += screlu(them[i]) * i32::from(self.output_weights[h + i]);
+        for (&x, &w) in us[..h].iter().zip(w_us) {
+            out += screlu(x) * i32::from(w);
+        }
+        for (&x, &w) in them[..h].iter().zip(w_them) {
+            out += screlu(x) * i32::from(w);
         }
         out /= QA;
         out += i32::from(self.output_bias);
