@@ -1,59 +1,72 @@
-# สถานะและแผนงาน
+# Status and roadmap
 
-สถานะของโครงการ ณ วันที่ผลวัดล่าสุด (2026-11-21) เมื่อสถานะเปลี่ยน ให้แก้ทั้งไฟล์นี้และ `CLAUDE.md`
+> Thai version: [th/ROADMAP.md](th/ROADMAP.md)
 
-## 1. เสร็จแล้ว
+Project status as of the latest measurements (2026-11-21), plus the speed work of 2026-12-01. When the status changes,
+update both this file and [`CLAUDE.md`](../CLAUDE.md).
 
-| รายการ | สถานะ |
+## 1. Done
+
+| Item | Status |
 |---|---|
-| engine | search s1–s11 + UCI + node limit ([SEARCH.md](SEARCH.md)) |
-| net inference | NNUE พร้อม accumulator แบบ incremental ([NET.md](NET.md)) |
-| datagen / trainer | self-play และ training ด้วย bullet บน GPU ([TRAINING.md](TRAINING.md)) |
-| net 12 รุ่น | `wyrd-i` (ผู้เล่นสร้างข้อมูลเท่านั้น) ถึง `wyrd-ix` แล้วเริ่มเลขใหม่ที่ `wyrd-1` , `wyrd-1-i` และ `wyrd-1-ii` (**ปัจจุบันคือ `wyrd-1-ii`**: ≈ +40 / +51 Elo เทียบ wyrd-1-i ที่ 10k / 50k จากข้อมูลรอบ 11 กำไรเริ่มลดลง เฉลี่ยสองการเทรน ≈ +29 / +45 [EVALUATION.md](EVALUATION.md) ข้อ 8.6; `wyrd-1-i`: ≈ +74 / +71 Elo เทียบ wyrd-1 ที่ 10k / 50k จาก 3 ชุดอิสระ ข้อมูลรอบ 10 มากขึ้นต่อรอบ [EVALUATION.md](EVALUATION.md) ข้อ 8.5; `wyrd-1`: ≈ +62 / +53 Elo เทียบ wyrd-ix ที่ 10k / 50k จาก 3 ชุดอิสระ ข้อมูลชุดเดียวกันแต่ตัดตำแหน่งซ้ำ D-013) |
-| เครื่องมือวัดผล | `ab.ps1` (A/B, เวลาเท่ากัน), ladder, เทียบ Stockfish, หน้า `monitor.py` ([EVALUATION.md](EVALUATION.md)) |
-| เว็บเดโม | `web/` + GitHub Pages ใช้ `wyrd-1-ii` เป็นค่าเริ่มต้น |
-| ladder ปัจจุบัน | วัดซ้ำกับ `wyrd-1-i` + s11 (2026-11-21): 51,200 node = +516 Elo เทียบ 1,600 node (`wyrd-1`: +564); เทียบ Stockfish: 51,200 node ≈ `UCI_Elo` 2290 (หยาบ ใกล้เพดานที่ตั้งไว้ 2300, [EVALUATION.md](EVALUATION.md) ข้อ 6.1) ([EVALUATION.md](EVALUATION.md) ข้อ 5) |
+| Engine | Search s1 to s11, UCI, node limit ([SEARCH.md](SEARCH.md)). About 1.55x faster per node since 2026-12-01 with identical results (fat LTO, fixed-size accumulators, stack move lists, fused accumulator update) |
+| Net inference | NNUE with an incremental accumulator ([NET.md](NET.md)) |
+| Datagen and trainer | Self-play, and training with bullet on a GPU ([TRAINING.md](TRAINING.md)) |
+| Twelve nets | `wyrd-i` (data player only) to `wyrd-ix`, then numbering restarts at `wyrd-1`, `wyrd-1-i` and `wyrd-1-ii`. **The current net is `wyrd-1-ii`**: about +40 / +51 Elo against `wyrd-1-i` at 10k / 50k nodes from round 11 data; gains are shrinking and the average of two training runs is about +29 / +45 ([EVALUATION.md](EVALUATION.md), section 8.6). `wyrd-1-i`: about +74 / +71 Elo against `wyrd-1` at 10k / 50k (section 8.5). `wyrd-1`: about +62 / +53 Elo against `wyrd-ix` (the same data with repeated positions removed, D-013) |
+| Measurement tools | `ab.ps1` (A/B, equal time), the ladder, the Stockfish ruler, the `monitor.py` pages ([EVALUATION.md](EVALUATION.md)) |
+| Web demo | `web/` and GitHub Pages, defaulting to `wyrd-1-ii` |
+| Current ladder | Re-measured with `wyrd-1-i` and s11 (2026-11-21): 51,200 nodes = +516 Elo over 1,600 nodes (`wyrd-1`: +564). Against Stockfish: 51,200 nodes is about `UCI_Elo` 2290, a rough figure near the top of the tested range of 2300 ([EVALUATION.md](EVALUATION.md), section 6.1) |
 
-ผลที่เพิ่มต่อรอบ: +115, +81, +31, +64, +47, +34 Elo, รอบ 8 ที่ `wdl` 0.0 ได้ −9 / −12 ไม่รับ แต่ที่ `wdl` 0.1 ได้ +57 / +80 รับเป็น `wyrd-viii` ([EVALUATION.md](EVALUATION.md) ข้อ 8.3) รอบ 9 ได้ `wyrd-ix` ราว +25 (รอบ 7 ลอง 3 ครั้ง: `r7a` และ `r7b` ไม่รับ `r7c` ที่ใช้ข้อมูลจาก s10 ได้รับเป็น `wyrd-vii`) ([TRAINING.md](TRAINING.md) ข้อ 5)
+Gain per round: +115, +81, +31, +64, +47, +34 Elo. Round 8 with `wdl` 0.0 gave -9 / -12 and was not accepted, while
+`wdl` 0.1 gave +57 / +80 and was accepted as `wyrd-viii` ([EVALUATION.md](EVALUATION.md), section 8.3). Round 9 gave
+`wyrd-ix` at about +25. (Round 7 was tried three times: `r7a` and `r7b` were not accepted; `r7c`, which used data from
+s10, was accepted as `wyrd-vii`; see [TRAINING.md](TRAINING.md), section 5.)
 
-## 2. งานที่เหลือ
+## 2. Remaining work
 
-| ลำดับ | งาน | สถานะ | หมายเหตุ |
+| # | Task | Status | Notes |
 |---:|---|---|---|
-| 1 | hidden size (16, 64, 128 เทียบ 32) | **ทำแล้ว** | net ใหญ่ขึ้นไม่คุ้มที่เวลาเท่ากัน คง 32 ([EVALUATION.md](EVALUATION.md) ข้อ 8.1) ยังไม่ได้ลองหลาย hidden layer หรือ feature ละเอียดขึ้น |
-| 2 | ปรับ search ต่อ | เปิดอยู่ | margin ของ futility/delta ปรับแล้วไม่ช่วย ([EVALUATION.md](EVALUATION.md) ข้อ 7.4) reverse futility pruning ทำแล้ว (s11: +62 / +60 Elo ที่เวลาเท่ากัน, [EVALUATION.md](EVALUATION.md) ข้อ 7.6) SEE ทำแล้ว (s10: +97 / +65 Elo ที่ node เท่ากัน, +45 / +30 ที่เวลาเท่ากัน, [EVALUATION.md](EVALUATION.md) ข้อ 7.5) ลอง PVS ครั้งที่ 3 และ aspiration window แล้วไม่รับ (ข้อ 7.3, 7.7) razoring ลองแล้วไม่รับ (ข้อ 7.10) ที่เหลือ: TT ข้ามตา, ปรับ threshold ของ SEE, ปรับ LMR ([SEARCH.md](SEARCH.md) ข้อ 10) |
-| 3 | datagen คุณภาพสูงขึ้น | **ทำแล้ว** | 20,000 node ต่อ move (`r7b`) ได้ +22 / +14 Elo ที่ 10k / 50k ไม่ผ่านเกณฑ์ ไม่รับ ([EVALUATION.md](EVALUATION.md) ข้อ 8.2) ลองข้อมูลมากขึ้นต่อรอบแล้ว (รอบ 10: 42,000 เกม ได้ `wyrd-1-i` ≈ +74 / +71 Elo, ข้อ 8.5) |
-| 4 | distillation | ยังไม่ทำ | เทรน net ใหญ่ของเราเองเป็นครูให้ net เล็ก (ยังอยู่ในแนว self-play ต้องบันทึกที่มาตามกฎเหล็กข้อ 1) |
-| 5 | input feature ที่ฉลาดขึ้น (เช่น king buckets) | ยังไม่ทำ | แลกกับ RAM |
-| 6 | วัด Stockfish ใหม่ | **ทำแล้ว** | wyrd-1 + s11 ([EVALUATION.md](EVALUATION.md) ข้อ 6.1) ถ้าจะวัดต่อ เพิ่ม `UCI_Elo` สูงกว่า 2300 เพราะ 51,200 node ใกล้เพดาน |
-| 7 | **firmware `no_std`** | **เลื่อนไว้ ยังไม่มีบอร์ด ESP32** | ดูข้อ 3 |
+| 1 | Hidden size (16, 64, 128 against 32) | **Done** | A bigger net is not worth it at equal time, so 32 stays ([EVALUATION.md](EVALUATION.md), section 8.1). Multiple hidden layers and finer features are untested |
+| 2 | Further search work | Open | Tuning the futility and delta margins did not help (section 7.4). Reverse futility pruning is done (s11: +62 / +60 Elo at equal time, section 7.6). SEE is done (s10: +97 / +65 Elo at equal nodes, +45 / +30 at equal time, section 7.5). A third PVS attempt and aspiration windows were not accepted (7.3, 7.7). A logarithmic LMR (7.8), late move pruning (7.9) and razoring (7.10) were not accepted. Remaining: TT across games, SEE thresholds, tuning LMR ([SEARCH.md](SEARCH.md), section 10) |
+| 3 | Higher-quality datagen | **Done** | 20,000 nodes per move (`r7b`) gave +22 / +14 Elo at 10k / 50k and failed the rule (section 8.2). More data per round helps (round 10: 42,000 games gave `wyrd-1-i`, about +74 / +71 Elo, section 8.5) |
+| 4 | Distillation | Not started | Train a bigger net of our own as a teacher for the small net (still self-play based; provenance must be recorded under hard rule 1) |
+| 5 | Smarter input features (for example king buckets) | Not started | Trades off against RAM |
+| 6 | Re-measure against Stockfish | **Done** | `wyrd-1` and s11 ([EVALUATION.md](EVALUATION.md), section 6.1). To measure further, raise `UCI_Elo` above 2300, since 51,200 nodes is close to the ceiling |
+| 7 | **`no_std` firmware** | **Deferred: no ESP32 board yet** | See section 3 |
 
-ผลข้อ 3: ข้อมูลคุณภาพสูงขึ้น (node ต่อ move มากขึ้น) ไม่ช่วยพอจะผ่านเกณฑ์ แต่ข้อมูลปริมาณมากขึ้นช่วยจริง (รอบ 10) วงวน self-play จึงยังไม่ตัน ลำดับที่แนะนำต่อ: search ต่อ (ข้อ 2) หรือไปทำ firmware
+On task 3: higher-quality data (more nodes per move) did not help enough to pass the rule, but more data did (round 10),
+so the self-play loop is not exhausted. The suggested order from here: more search work (task 2), or the firmware.
 
-## 3. firmware (เลื่อนไว้)
+## 3. Firmware (deferred)
 
-ยังไม่มีบอร์ด ESP32 และยังไม่ได้เลือกชิปเป้าหมาย ตัวเลขความเร็ว RAM และเวลาต่อ move บนบอร์ดต้องมีบอร์ดจริงจึงวัดได้ ก่อนนั้นเป็นการประมาณทั้งหมด
+There is no ESP32 board yet and the target chip has not been chosen. Speed, RAM and time per move on the board can only
+be measured with a real board; until then every such figure is an estimate.
 
-**ที่ทำได้ก่อนโดยไม่ต้องมีบอร์ด:**
+**What can be done first without a board:**
 
-- แก้ search ให้ไม่ใช้ `Vec` และไม่ clone กระดานต่อ node (ประวัติ hash, `tried_quiet`, รายการ move) เป็นบัฟเฟอร์ขนาดคงที่ ผลต้องเหมือนเดิม
-  (test เดิมผ่าน และ A/B match ไม่แพ้)
-- ตรวจว่า engine ส่วน search/eval build ผ่านแบบ `no_std` ด้วย target ของ ESP32 (`cargo check`)
+- Change the search to avoid `Vec` and board clones per node (game history hashes, `tried_quiet`, move lists) in favour
+  of fixed-size buffers. The results must stay the same (existing tests pass and the A/B match does not lose). Move
+  lists and accumulators are already fixed-size; the history and the per-move board copy remain.
+- Check that the search and eval parts of the engine build as `no_std` for an ESP32 target (`cargo check`).
 
-**ข้อกำหนดของ firmware (กฎเหล็กข้อ 5):**
+**Firmware requirements (hard rule 5):**
 
-- `#![no_std]` และอยู่นอก workspace (build ด้วย target ของ ESP32 แยก)
-- weights `i16`/`i8` และ accumulator แบบ incremental
-- ไม่จัดสรรหน่วยความจำ (allocation) ใน hot path ของ search
-- ผลลัพธ์ต้องตรงกับ engine บนพีซีทุกตำแหน่งก่อนลงบอร์ด (ใช้ `examples/validate.rs` เป็นแนวทาง)
-- ฝังไฟล์ net ด้วย `include_bytes!` และติด tag เวอร์ชันที่ flash ลงบอร์ด (D-007, D-008)
-- งบ RAM ต้องนับ: net 49 KB, TT 64 KB, history 16 KB, accumulator < 1 KB จากทั้งหมด ~520 KB
-- เมื่อมีบอร์ด: เลือกชิป (ESP32-C3/C6 เป็น RISC-V ติดตั้งง่ายกว่า, ESP32 ดั้งเดิมเป็น Xtensa ต้องใช้ `espup`) แล้ววัด node ต่อวินาทีจริง เพื่อกำหนด `node_limit` ที่ให้เวลาต่อ move พอดี
-  และ engine ยังต้องมี time management (ตอนนี้จำกัดได้แค่ node)
+- `#![no_std]`, outside the workspace (built separately for the ESP32 target).
+- `i16` / `i8` weights and an incremental accumulator.
+- No memory allocation in the search hot path.
+- Results must match the PC engine for every position before going on a board (use `examples/validate.rs` as a guide).
+- Embed the net with `include_bytes!` and flash a version tag with it (D-007, D-008).
+- The RAM budget has to be counted: net 49 KB, TT 64 KB, history 16 KB, accumulator under 1 KB, out of about 520 KB.
+- When a board exists: choose the chip (ESP32-C3/C6 are RISC-V and easier to set up; the original ESP32 is Xtensa and
+  needs `espup`), then measure real nodes per second to set the `node_limit` that gives the right time per move. The
+  engine also needs time management (today it can only limit nodes).
 
-## 4. ความเสี่ยงและข้อสังเกต
+## 4. Risks and notes
 
-- ยังไม่เคยรันบนบอร์ดจริง
-- `wdl` ทบทวนแล้ว (D-012): 0.1 ดีกว่า 0.0 มาก แต่ลองค่า 0.05 และ 0.15 แล้ว (ข้อ 8.4: ไม่ดีกว่า 0.1) และพบว่าการเทรนซ้ำสูตรเดิมแกว่งราว +13 ถึง +27 Elo เทียบ wyrd-1 จึงเปรียบเทียบ net ที่ต่างกันไม่เกิน ~25 Elo จากการเทรนครั้งเดียวไม่ได้
-- ผลวัดทั้งหมดเทียบกับรุ่นก่อนของโครงการเอง ส่วนเทียบ Stockfish เป็นค่าประมาณหยาบ
-- กำไรต่อรอบการเทรนลดลง ขนาด net ไม่ใช่คอขวดตามผลข้อ 8.1 ที่เหลือคือคุณภาพข้อมูล (ข้อ 2 ลำดับ 3 ตอบข้อนี้) ซึ่งยังเป็นข้อสันนิษฐาน
+- Nothing has run on a real board.
+- `wdl` was reconsidered (D-012): 0.1 is much better than 0.0, but 0.05 and 0.15 were also tried (section 8.4: no better
+  than 0.1), and retraining the same recipe varies by roughly +13 to +27 Elo against `wyrd-1`, so nets that differ by
+  less than about 25 Elo cannot be compared from a single training run.
+- Every measurement is against earlier versions of the project itself; the Stockfish comparison is a rough estimate.
+- The gain per training round is shrinking. Net size is not the bottleneck (section 8.1); what remains is data quality
+  (task 3 addresses this), which is still a hypothesis.

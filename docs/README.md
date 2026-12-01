@@ -1,34 +1,48 @@
-# เอกสารโครงการ Wyrdmate
+# Wyrdmate documentation
 
-ดัชนีของเอกสารทั้งหมดในโฟลเดอร์ `docs/` เลือกอ่านตามวัตถุประสงค์
+> Thai version: [th/README.md](th/README.md)
 
-| ต้องการ | อ่าน |
+This is the index of the `docs/` directory. Pick a document by what you want to do.
+
+| I want to | Read |
 |---|---|
-| **เข้าใจว่า net คืออะไร** (hidden layer, weights ฯลฯ) | [NET.md](NET.md) |
-| เข้าใจภาพรวมและการออกแบบระบบ | [ARCHITECTURE.md](ARCHITECTURE.md) |
-| เข้าใจวิธีที่ engine เลือก move | [SEARCH.md](SEARCH.md) |
-| สร้าง net ใหม่ | [TRAINING.md](TRAINING.md) |
-| ทดสอบและตัดสินว่ารุ่นใหม่แรงกว่าเดิมหรือไม่ | [EVALUATION.md](EVALUATION.md) |
-| รู้ว่าแต่ละไฟล์ทำหน้าที่อะไร | [STRUCTURE.md](STRUCTURE.md) |
-| ดูสถานะและงานถัดไป | [ROADMAP.md](ROADMAP.md) |
-| ตรวจสอบศัพท์ | [GLOSSARY.md](GLOSSARY.md) |
-| ทราบเหตุผลของการตัดสินใจเชิงออกแบบ | [decisions.md](decisions.md) (ภาษาอังกฤษ) |
-| ตรวจสอบที่มาของ net แต่ละตัว | [`../nets/RECORDS.md`](../nets/RECORDS.md) |
+| Understand what a net is (hidden layer, weights, file format) | [NET.md](NET.md) |
+| Get the overall design and its contracts | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Understand how the engine chooses a move | [SEARCH.md](SEARCH.md) |
+| Build a new net | [TRAINING.md](TRAINING.md) |
+| Test and decide whether a new version is stronger | [EVALUATION.md](EVALUATION.md) |
+| Know what each file does | [STRUCTURE.md](STRUCTURE.md) |
+| See the current status and remaining work | [ROADMAP.md](ROADMAP.md) |
+| Look up a term | [GLOSSARY.md](GLOSSARY.md) |
+| Know why a design decision was made | [decisions.md](decisions.md) |
+| Check where each net came from | [`../nets/RECORDS.md`](../nets/RECORDS.md) |
+| Contribute | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) |
 
-`progress/` เก็บข้อมูลและกราฟความคืบหน้า (`data.json` และกราฟ SVG ที่สร้างจากมันด้วย `scripts/make-progress-svg.ps1`)
+`progress/` holds the progress data and charts (`data.json` and the SVG charts generated from it by
+`scripts/make-progress-svg.ps1`).
 
-**ถ้าเพิ่งเริ่ม** อ่านตามลำดับ: [NET.md](NET.md) → [SEARCH.md](SEARCH.md) → [TRAINING.md](TRAINING.md) → [EVALUATION.md](EVALUATION.md)
+**New here?** Read in this order: [NET.md](NET.md), [SEARCH.md](SEARCH.md), [TRAINING.md](TRAINING.md),
+[EVALUATION.md](EVALUATION.md).
 
-## เอกสารนอกโฟลเดอร์นี้
+## Documents outside this directory
 
-- [`../README.md`](../README.md): หน้าแรกของ repository (ภาษาอังกฤษ)
-- [`../CLAUDE.md`](../CLAUDE.md): คู่มือและกฎเหล็กของโครงการ ผู้ช่วย AI อ่านโดยอัตโนมัติ เป็นแหล่งอ้างอิงหลักของกฎ ถ้าเอกสารใดขัดแย้ง ให้ยึด `CLAUDE.md`
+- [`../README.md`](../README.md): the repository front page.
+- [`../CLAUDE.md`](../CLAUDE.md): the project guide and hard rules (also read automatically by AI coding assistants).
+  It is the reference for the rules; if any document disagrees with it, `CLAUDE.md` wins.
+- [`../CONTRIBUTING.md`](../CONTRIBUTING.md), [`../CHANGELOG.md`](../CHANGELOG.md), [`../SECURITY.md`](../SECURITY.md),
+  [`../CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md): community and project-process files.
 
-## แนวทางการเขียนเอกสาร
+## Languages
 
-- เนื้อหาเป็นภาษาไทย **คงศัพท์เทคนิคเป็นภาษาอังกฤษ** ไม่แปลศัพท์สำคัญ (เช่น hidden layer, weights, search, evaluation, pruning, node) รายการศัพท์อยู่ที่ [GLOSSARY.md](GLOSSARY.md)
-- ตัวเลขผลทดลองต้องระบุจำนวนเกมและ error bar และต้องตรงกับ `nets/RECORDS.md`
-- ตัวเลขที่ไม่ได้วัดจริง (ประมาณ, คำนวณเอง, ยังไม่ได้วัดบนบอร์ด) ต้องบอกว่าเป็นค่าประมาณ
-- การตัดสินใจที่เปลี่ยนแปลงให้เพิ่มรายการ D-xxx ใหม่ใน `decisions.md` ห้ามแก้รายการเดิม
-- เพิ่มไฟล์ใหม่ในโครงการแล้ว ให้อัปเดต `STRUCTURE.md` และตารางในไฟล์นี้
-- แต่ละข้อมูลควรอยู่ที่เดียว ที่อื่นให้ลิงก์ไปหา (เช่น ผลวัดอยู่ที่ EVALUATION.md, โครงสร้าง net อยู่ที่ NET.md)
+The English documents in this directory are the primary version. A Thai version of each document is kept in
+[`th/`](th/README.md); it was the original text. When the two differ, the English text is authoritative.
+
+## Writing guidelines
+
+- Keep technical terms in English and use them consistently; the list is in [GLOSSARY.md](GLOSSARY.md).
+- Every experimental result states the number of games and the error bar, and must agree with `nets/RECORDS.md`.
+- Numbers that were not measured (estimates, hand calculations, anything not yet measured on a board) must say so.
+- When a decision changes, add a new `D-xxx` entry to `decisions.md`; never rewrite an old one.
+- When a file is added to the project, update `STRUCTURE.md` and the table in this file.
+- Each fact should live in one place and be linked from elsewhere (measurements in EVALUATION.md, the shape of the
+  net in NET.md).

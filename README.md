@@ -77,8 +77,24 @@ The search was improved in steps after the nets (see [SEARCH.md](docs/SEARCH.md)
 
 </div>
 
-Latest accepted net, **`wyrd-1-ii`** (round 11: 42,000 more games played by `wyrd-1-i`, merged with all earlier data and deduplicated to 11.75M positions, `wdl 0.1`): about **+40 ± 14 Elo** against `wyrd-1-i` at 10,000 nodes and **+51 ± 14** at 50,000 (three opening books of 600 games each; all six sets pass on their own, +30 to +58). It is the better of two training runs of the same recipe (the other gave about +18 / +40 and failed the rule at 10,000 nodes), so the fairer estimate is the average of both, about +29 / +45: more data still helps, with diminishing returns. The net before it, **`wyrd-1-i`** (round 10: 42,000 games / 4.39M new positions played by `wyrd-1`, merged with all earlier data and deduplicated to 8.80M positions, `wdl 0.1`): about **+74 ± 14 Elo** against `wyrd-1` at 10,000 nodes and **+71 ± 14** at 50,000 (three opening books of 600 games each; all six sets pass on their own, +63 to +85; a second training run of the same recipe gave similar results; training the same recipe twice varies by roughly 10-25 Elo, so smaller differences from a single run cannot be trusted). The net before it, **`wyrd-1`** (the round 9 data with repeated positions removed, `wdl 0.1`): about **+62 ± 14 Elo** against `wyrd-ix` at 10,000 nodes and **+53 ± 15** at 50,000 (three opening books of 600 games each; all six sets pass on their own, +44 to +70). The net before it, **`wyrd-ix`** (round 9 data, `wdl 0.1`): about **+25 ± 15 Elo** against `wyrd-viii` at 10,000 nodes and **+24 ± 14** at 50,000 (three independent 600-game sets pooled by hand; the sets alone range from +8 to +41, three of six pass on their own). The round before it, **`wyrd-viii`** (round 8 data, trained with `wdl 0.1`): **+57 ± 26 Elo** against `wyrd-vii` at 10,000 nodes and **+80 ± 25** at 50,000 (confirmed on a second opening book: +79 and +63). The gain per round had been shrinking (+115, +81, +31, +64, +47, +34, and -9 / -12 for round 8 at `wdl 0.0`); mixing 10% of the real game result into the training target changed that, while 30-40% hurts a lot. What a net is and how it works: [NET.md](docs/NET.md).
-Full history, including experiments that failed (a net trained to also fit game results lost to the baseline), is in [`nets/RECORDS.md`](nets/RECORDS.md).
+### Accepted nets
+
+Each row is one training round. Elo is against the previous net, 600 games per set, three independent opening books
+(pooled by hand where noted); the full numbers, caveats and failed experiments are in
+[EVALUATION.md](docs/EVALUATION.md) section 8 and [`nets/RECORDS.md`](nets/RECORDS.md).
+
+| Net | Round | Data | Elo vs previous (10k / 50k nodes) |
+|---|---:|---|---|
+| **`wyrd-1-ii`** (current) | 11 | 11.75M positions after deduplication, 42,000 new games by `wyrd-1-i` | about +40 ± 14 / +51 ± 14 (average of two training runs: about +29 / +45) |
+| `wyrd-1-i` | 10 | 8.80M positions, 42,000 new games by `wyrd-1` | about +74 ± 14 / +71 ± 14 |
+| `wyrd-1` | 9 | The `wyrd-ix` data with repeated positions removed (5.80M) | about +62 ± 14 / +53 ± 15 |
+| `wyrd-ix` | 9 | 8.69M positions | about +25 ± 15 / +24 ± 14 |
+| `wyrd-viii` | 8 | `wdl 0.1` instead of 0.0 | +57 ± 26 / +80 ± 25 |
+
+The gain per round has been shrinking (+115, +81, +31, +64, +47, +34, then smaller with more data), and retraining the same
+recipe varies by roughly 10 to 25 Elo, so differences below that from a single run cannot be trusted. Mixing 10% of the real
+game result into the training target (`wdl 0.1`) mattered; 30 to 40% hurts a lot. What a net is and how it works:
+[NET.md](docs/NET.md).
 The charts are generated from [`docs/progress/data.json`](docs/progress/data.json) by `scripts/make-progress-svg.ps1`.
 
 ## Try it
@@ -115,7 +131,7 @@ The engine answers `bestmove ...`. `go nodes N` overrides the budget for one mov
 | `trainer/` | [bullet](https://github.com/jw1912/bullet) training driver (pinned to a git revision) |
 | `firmware/` | `no_std` ESP32 inference. **Skeleton only**, built separately |
 | `nets/` | Accepted nets (`wyrd-i` to `wyrd-ix`, `wyrd-1`, `wyrd-1-i`, `wyrd-1-ii`) and their [records](nets/RECORDS.md) |
-| `docs/` | [Training guide](docs/TRAINING.md), [file-by-file tour](docs/STRUCTURE.md), [decisions](docs/decisions.md), progress data |
+| `docs/` | [Documentation index](docs/README.md), [training guide](docs/TRAINING.md), [file-by-file tour](docs/STRUCTURE.md), [decisions](docs/decisions.md), progress data; Thai copies in `docs/th/` |
 | `web/` | The engine as WebAssembly plus the build for the GitHub Pages demo ([web/README.md](web/README.md)). Not a workspace member |
 | `scripts/` | Progress charts, the browser play page (`play.py`/`play.html`), a PGN game viewer |
 
@@ -140,16 +156,20 @@ fastchess -engine ... (see CLAUDE.md for the full match recipe) # 4. match new v
 
 ## Documentation
 
-- [docs/README.md](docs/README.md): index of all documentation (Thai)
-- [docs/NET.md](docs/NET.md): what a net is (hidden layer, weights) and its file format (Thai)
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): system design (Thai)
-- [docs/TRAINING.md](docs/TRAINING.md): how the net is made, step by step (Thai)
-- [docs/EVALUATION.md](docs/EVALUATION.md): A/B match procedure and acceptance rule (Thai)
-- [docs/STRUCTURE.md](docs/STRUCTURE.md): what every file does (Thai)
-- [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/GLOSSARY.md](docs/GLOSSARY.md): status, remaining work, terms (Thai)
+The documentation is in English. A Thai version of each document is kept in [`docs/th/`](docs/th/README.md).
+
+- [docs/README.md](docs/README.md): index of all documentation
+- [docs/NET.md](docs/NET.md): what a net is (hidden layer, weights) and its file format
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): system design and compatibility contracts
+- [docs/SEARCH.md](docs/SEARCH.md): how the engine chooses a move
+- [docs/TRAINING.md](docs/TRAINING.md): how the net is made, step by step
+- [docs/EVALUATION.md](docs/EVALUATION.md): A/B match procedure, acceptance rule and all measurements
+- [docs/STRUCTURE.md](docs/STRUCTURE.md): what every file does
+- [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/GLOSSARY.md](docs/GLOSSARY.md): status, remaining work, terms
 - [docs/decisions.md](docs/decisions.md): why the project is shaped this way
 - [nets/RECORDS.md](nets/RECORDS.md): provenance of every net
-- [CLAUDE.md](CLAUDE.md): the contributing guide and hard rules (it is also what coding agents read)
+- [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [CHANGELOG.md](CHANGELOG.md): project process
+- [CLAUDE.md](CLAUDE.md): the project's hard rules and working guide (it is also what coding agents read)
 
 ## Status
 
@@ -157,6 +177,10 @@ Working: engine, UCI, data generation, GPU training, NNUE inference, A/B matches
 Strength levels are measured as relative Elo between our own node limits (100 to 51,200 nodes).
 Measured against Stockfish (strength-limited, used only as a ruler, never as a teacher): the top level (51,200 nodes) plays at roughly Stockfish `UCI_Elo` 2290 with `wyrd-1` and search s11 (about 1530 with the older `wyrd-iv` and search s6; the Stockfish ruler was run with `wyrd-1`, the node-limit ladder above with `wyrd-1-i`), a rough figure close to the top of the tested range (1320-2300), not a standard Elo; the two numbers are not comparable because the net and the search both changed, and the gauntlet script was rewritten from the documentation ([EVALUATION.md](docs/EVALUATION.md), section 6; not re-measured with `wyrd-1-i`). The search was improved in ten steps (repeat detection, killer/history ordering, null-move, late move reductions, a 64 KB transposition table, futility pruning, delta pruning, check extension, static exchange evaluation, reverse futility pruning); several others were tried and not accepted; see [SEARCH.md](docs/SEARCH.md) section 9.
 Not done: the ESP32 firmware (nothing has run on a board yet).
+
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: a change to a net or to the search is accepted only with match results (hard rule 2), and every net needs a provenance record (hard rule 1).
 
 ## License
 

@@ -1,200 +1,225 @@
-# Net: ตัวประเมินตำแหน่งของ Wyrdmate
+# Net: the position evaluator
 
-เอกสารนี้อธิบายว่า **net** คืออะไร ทำงานอย่างไร และมีรูปแบบไฟล์อย่างไร เขียนสำหรับผู้ที่ไม่มีพื้นฐานด้าน neural network
-ส่วนวิธีสร้าง net ดู [TRAINING.md](TRAINING.md) และวิธีตัดสินว่า net ใหม่ดีกว่าหรือไม่ ดู [EVALUATION.md](EVALUATION.md)
+> Thai version: [th/NET.md](th/NET.md)
 
-**สารบัญ:** [1. net ทำอะไร](#1-net-ทำอะไร) · [2. โครงสร้าง](#2-โครงสร้าง) · [3. neuron และ weights](#3-neuron-และ-weights) ·
-[4. ทำไมต้องมี hidden layer](#4-ทำไมต้องมี-hidden-layer) · [5. NNUE](#5-nnue-ทำไมเร็วพอสำหรับ-esp32) ·
-[6. Hidden size](#6-hidden-size-ขนาดของ-net) · [7. Input features](#7-input-features) · [8. Quantisation](#8-quantisation) ·
-[9. รูปแบบไฟล์](#9-รูปแบบไฟล์-quantisedbin) · [10. สถานะปัจจุบัน](#10-สถานะปัจจุบัน)
+This document explains what a **net** is, how it works and what its file format is. It is written for readers with no
+background in neural networks. For how a net is built, see [TRAINING.md](TRAINING.md); for how to decide whether a new
+net is better, see [EVALUATION.md](EVALUATION.md).
 
----
-
-## 1. net ทำอะไร
-
-engine หมากรุกต้องตอบคำถามเดียวซ้ำ ๆ ว่า **"ตำแหน่งนี้ ใครได้เปรียบเท่าไร"** คำตอบเรียกว่า evaluation เป็นตัวเลขหน่วย centipawn (cp)
-โดย 100 cp ≈ ได้เปรียบเบี้ยหนึ่งตัว และเป็นค่าจากมุมมองของฝ่ายที่ถึงตา (side to move)
-
-มีสองวิธีให้คะแนน:
-
-| วิธี | อธิบาย |
-|---|---|
-| **material eval** | เขียนกฎเอง เช่น queen = 900, pawn = 100 แล้วรวมคะแนน หยาบ มองไม่เห็นเรื่องตำแหน่งของหมาก |
-| **net** | โปรแกรมเล็ก ๆ ที่ **เรียนรู้** วิธีให้คะแนนจากตัวอย่างหลายล้านตำแหน่ง แทนที่จะเขียนกฎเอง |
-
-net **ไม่ได้เลือก move** หน้าที่แบ่งกันดังนี้:
-
-| ส่วน | หน้าที่ |
-|---|---|
-| **search** | ลองเดินทุก move ที่เป็นไปได้ คิดล่วงหน้าหลาย ply แล้วเลือก move ที่นำไปสู่ผลดีที่สุด ([SEARCH.md](SEARCH.md)) |
-| **net** | ให้คะแนน "ตำแหน่งปลายทาง" ที่ search ไปถึง |
-
-ตัวอย่าง: search ลองให้ queen ไปกินหมากตัวหนึ่ง แล้วลองต่อว่าอีกฝ่ายตอบอย่างไรอีกหลายชั้น เมื่อถึงปลายทางจึงเรียก net ให้คะแนน
-แล้วเลือก move ที่ปลายทางมีคะแนนสูงสุดสำหรับฝ่ายเรา (โดยสมมติว่าคู่ต่อสู้เล่นดีที่สุด) ถ้าเลือก move จากคะแนนตำแหน่งทันทีโดยไม่คิดล่วงหน้า
-จะถูกหลอกง่าย เช่น queen กินเบี้ยได้ดูดี แต่ ply ถัดไปถูกจับตาย
-
-กฎหมากรุก (move ไหนถูกกติกา) อยู่ในไลบรารี `cozy-chess` net ไม่รู้กฎ รู้เพียงว่าตำแหน่งลักษณะใดมักดีหรือไม่ดี
+**Contents:** [1. What a net does](#1-what-a-net-does) · [2. Structure](#2-structure) ·
+[3. Neurons and weights](#3-neurons-and-weights) · [4. Why a hidden layer](#4-why-a-hidden-layer) ·
+[5. NNUE](#5-nnue-why-it-is-fast-enough-for-an-esp32) · [6. Hidden size](#6-hidden-size) ·
+[7. Input features](#7-input-features) · [8. Quantisation](#8-quantisation) · [9. File format](#9-the-quantisedbin-file-format) ·
+[10. Current state](#10-current-state)
 
 ---
 
-## 2. โครงสร้าง
+## 1. What a net does
 
-โครงสร้างที่ใช้ทุก net ตอนนี้คือ `(768 → 32) × 2 → 1`
+A chess engine has to answer one question over and over: **"in this position, who is better, and by how much?"** The
+answer is called the evaluation. It is a number in centipawns (cp), where 100 cp is roughly one pawn of advantage, from
+the point of view of the side to move.
+
+There are two ways to produce the score:
+
+| Method | Description |
+|---|---|
+| **Material eval** | Hand-written rules, for example queen = 900 and pawn = 100, summed up. Crude: it cannot see where the pieces stand |
+| **Net** | A small program that **learns** how to score from millions of example positions instead of following hand-written rules |
+
+The net **does not choose moves**. The work is divided like this:
+
+| Part | Job |
+|---|---|
+| **Search** | Tries every possible move, looks several plies ahead and picks the move that leads to the best outcome ([SEARCH.md](SEARCH.md)) |
+| **Net** | Scores the "end position" that the search reaches |
+
+For example, the search tries a queen capturing a piece and then explores how the opponent can answer several levels
+deep. At the end it calls the net to score the position, and picks the move whose end position scores best for our side
+(assuming the opponent plays best). Choosing a move from the immediate score alone, with no lookahead, is easy to fool:
+a queen capturing a pawn looks good but is lost on the next ply.
+
+The rules of chess (which moves are legal) are in the `cozy-chess` library. The net does not know the rules; it only
+knows which kinds of positions tend to be good or bad.
+
+---
+
+## 2. Structure
+
+The structure used by every net today is `(768 -> 32) x 2 -> 1`.
 
 ```text
-กระดาน ─▶ input layer 768 ค่า (0/1) ─▶ hidden layer 32 neurons ─┐
-(มุมมองฝ่ายที่ถึงตา)                                            ├─▶ output layer ─▶ คะแนน 1 ค่า
-กระดาน ─▶ input layer 768 ค่า (0/1) ─▶ hidden layer 32 neurons ─┘
-(มุมมองอีกฝ่าย)
+board -> input layer, 768 values (0/1) -> hidden layer, 32 neurons --+
+(side to move's view)                                                +-> output layer -> 1 score
+board -> input layer, 768 values (0/1) -> hidden layer, 32 neurons --+
+(other side's view)
 ```
 
-| ส่วน | ขนาด | หน้าที่ |
+| Part | Size | Job |
 |---|---|---|
-| **input layer** | 768 | กระดานที่แปลงเป็นตัวเลข: 6 ชนิดหมาก × 2 สี × 64 ช่อง แต่ละค่าบอกว่า "ช่องนี้มีหมากชนิดนี้สีนี้ไหม" (1 = มี, 0 = ไม่มี) |
-| **hidden layer** | 32 | ชั้นกลาง แต่ละ neuron จับ "รูปแบบ" หนึ่งอย่างจากกระดาน |
-| **output layer** | 1 | รวมผลของ hidden layer ทั้งสองมุมมองเป็นคะแนนเดียว |
-| **perspective** | 2 | มองกระดานจากฝ่ายที่ถึงตา (STM) และจากอีกฝ่าย (NTM) ใช้ weights ของ hidden layer ชุดเดียวกัน |
+| **Input layer** | 768 | The board as numbers: 6 piece types x 2 colours x 64 squares. Each value says "is there a piece of this type and colour on this square" (1 = yes, 0 = no) |
+| **Hidden layer** | 32 | The middle layer. Each neuron detects one "pattern" on the board |
+| **Output layer** | 1 | Combines the hidden layer results from both views into one score |
+| **Perspective** | 2 | The board seen from the side to move (STM) and from the other side (NTM), using one shared set of hidden-layer weights |
 
-"layer" คือชั้นหนึ่งของ network ส่วนที่เรียกว่า "ขนาด net" ในเอกสารนี้หมายถึง **hidden size** คือจำนวน neuron ใน hidden layer (ตอนนี้ 32)
+A "layer" is one level of the network. "Net size" in this document means the **hidden size**: the number of neurons in
+the hidden layer (currently 32).
 
 ---
 
-## 3. neuron และ weights
+## 3. Neurons and weights
 
-**neuron** หนึ่งตัวใน hidden layer ทำสามอย่าง:
+One **neuron** in the hidden layer does three things:
 
-1. ดูค่าทั้ง 768 ค่าจาก input layer
-2. คูณแต่ละค่าด้วย **weight** ของมัน แล้วบวกรวมกัน แล้วบวก **bias** (ค่าคงที่ของ neuron นั้น)
-3. ผ่าน **activation function** แล้วส่งผลต่อไป
+1. Looks at all 768 values from the input layer.
+2. Multiplies each by its **weight**, sums them, and adds a **bias** (a constant belonging to that neuron).
+3. Passes the result through an **activation function** and sends it on.
 
-เนื่องจาก input เป็น 0/1 การคูณจึงเท่ากับ "เลือกบวกเฉพาะ weight ของช่องที่มีหมากอยู่" เท่านั้น
+Because the inputs are 0/1, the multiplication amounts to "add only the weights of the squares that have a piece on
+them".
 
-ตัวอย่างความหมาย: neuron ที่มี weight สูงที่ "คิงขาวอยู่ g1" และ "เบี้ยขาวอยู่ f2, g2, h2" จะมีค่าสูงเมื่อเจอ **คิงที่ปลอดภัยหลังกำแพงเบี้ย**
-(เป็นตัวอย่างเพื่อให้เห็นภาพ ไม่ได้ตรวจว่า neuron จริงของเรา neuron ไหนจับอะไร)
+As an illustration, a neuron with high weights on "white king on g1" and "white pawns on f2, g2, h2" would have a high
+value when it sees **a king that is safe behind a pawn wall**. (This is only to give an intuition; we have not checked
+what any real neuron of ours detects.)
 
-| คำ | ความหมาย |
+| Term | Meaning |
 |---|---|
-| **weights** | ตัวเลขที่ **เรียนรู้ได้** คือ "ความรู้" ทั้งหมดของ net เก็บในไฟล์ `.bin` ตอนเล่น **คงที่ ไม่เปลี่ยน** |
-| **bias** | ค่าคงที่ที่บวกเพิ่มในแต่ละ neuron (และใน output) ก็เรียนรู้ได้ |
-| **activation function** | ฟังก์ชันที่ทำให้ net จับความสัมพันธ์ที่ไม่ใช่เส้นตรงได้ ที่นี่ใช้ **SCReLU** = `clamp(x, 0, QA)²` (จำกัดค่าให้อยู่ใน 0..QA แล้วยกกำลังสอง) |
+| **Weights** | **Learnable** numbers; all the net's "knowledge". Stored in the `.bin` file and **fixed** during play |
+| **Bias** | A constant added in each neuron (and in the output); also learned |
+| **Activation function** | Lets the net capture non-linear relationships. Here it is **SCReLU** = `clamp(x, 0, QA)^2` (limit the value to 0..QA, then square it) |
 
-weights ไม่ได้ถูกเขียนโดยคน ตอนเริ่มเป็นค่าสุ่ม แล้วถูกปรับทีละน้อยตอน **training** ให้คะแนนที่ net ทายใกล้ค่าจริงในข้อมูลขึ้น ดู [TRAINING.md](TRAINING.md)
-
----
-
-## 4. ทำไมต้องมี hidden layer
-
-hidden layer คือที่ที่ net **สร้างแนวคิดของตัวเอง** แต่ละ neuron เป็น "ตัวตรวจจับรูปแบบ" หนึ่งอย่าง (เช่น คิงปลอดภัย, เบี้ยโดดเดี่ยว,
-หมากรวมกันกลางกระดาน) แล้ว output layer รวมรูปแบบทั้งหมดเป็นคะแนนเดียว เรียกว่า "hidden" เพราะอยู่ระหว่าง input กับ output เรามองไม่เห็นตรง ๆ
-ว่าแต่ละ neuron เรียนรู้อะไร
-
-ถ้าไม่มี hidden layer net ก็รวม weights ของแต่ละช่องตรง ๆ ได้แค่ "หมากตัวนี้ช่องนี้มีค่าเท่านี้" ซึ่งใกล้เคียงกับ material eval ที่มีตารางช่อง
-แต่จับความสัมพันธ์ระหว่างหมากหลายตัวไม่ได้
+Weights are not written by a person. They start random and are adjusted a little at a time during **training** so that
+the score the net predicts gets closer to the true value in the data. See [TRAINING.md](TRAINING.md).
 
 ---
 
-## 5. NNUE: ทำไมเร็วพอสำหรับ ESP32
+## 4. Why a hidden layer
 
-**NNUE** (Efficiently Updatable Neural Network) คือ net แบบพิเศษของ engine หมากรุก input เป็น 0/1 และแต่ละ move เปลี่ยนหมากเพียง 1–2 ตัว
-engine จึงไม่ต้องคำนวณ hidden layer ใหม่ทั้งหมดทุกตำแหน่ง แต่เก็บผลรวมก่อน activation ไว้ใน **accumulator** แล้ว **ปรับเฉพาะส่วนที่หมากเปลี่ยน**
-(incremental update: ลบ weights ของช่องที่หมากจากไป บวก weights ของช่องที่หมากไปถึง) ทำให้ search เร็วขึ้นราว 30% ตามที่วัดไว้
-(ผลจาก incremental ตรงกับการคำนวณใหม่ทั้งกระดาน มี test ใน `engine/src/nnue.rs`)
+The hidden layer is where the net **builds its own concepts**. Each neuron is a "pattern detector" (a safe king, an
+isolated pawn, pieces massed in the centre, and so on), and the output layer combines all the patterns into one score.
+It is called "hidden" because it sits between input and output, and we cannot see directly what each neuron has learned.
 
-ความต่างจาก neural network ทั่วไป: ขนาดและ activation ที่เลือกเป็นเรื่องพื้นฐานของ neural network ทุกชนิด ส่วน "อัปเดตเฉพาะส่วนที่เปลี่ยน"
-เป็นเคล็ดลับเฉพาะของ NNUE
+Without a hidden layer, a net could only sum a weight per square, "this piece on this square is worth this much", which
+is close to a material eval with piece-square tables. It cannot capture relationships between several pieces.
 
 ---
 
-## 6. Hidden size: ขนาดของ net
+## 5. NNUE: why it is fast enough for an ESP32
 
-hidden size ไม่ได้ทำให้ training "คำนวณ weights ได้ดีขึ้น" แต่กำหนดว่า net **มี weights กี่ตัวให้เก็บความรู้** (เรียกว่า capacity)
-เปรียบเหมือนสมุดโน้ต: training คือการจดลงสมุด hidden size คือความหนาของสมุด
+**NNUE** (Efficiently Updatable Neural Network) is a special kind of net for chess engines. The input is 0/1 and each
+move changes only one or two pieces, so the engine does not recompute the hidden layer for every position. It keeps the
+pre-activation sums in an **accumulator** and **updates only the part that changed** (incremental update: subtract the
+weights of the square a piece left, add the weights of the square it arrived on). This made the search about 30% faster
+as measured. The incremental result equals a full recomputation of the board; there is a test in
+`engine/src/nnue.rs`.
 
-จำนวนค่าที่เก็บ = `768 × H + H + 2 × H + 1` (H = hidden size) ขนาดไฟล์คำนวณจากสูตรนี้ ไม่นับ padding ท้ายไฟล์:
+What is general and what is specific: the choice of size and activation function is basic to all neural networks;
+"update only what changed" is the trick specific to NNUE.
 
-| H | จำนวนค่า | ขนาดโดยประมาณ | หมายเหตุ |
+---
+
+## 6. Hidden size
+
+Hidden size does not make training "compute better weights". It sets **how many weights the net has to store
+knowledge in** (its capacity). Think of a notebook: training is the writing, and hidden size is the thickness of the
+notebook.
+
+The number of stored values is `768 x H + H + 2 x H + 1` (H = hidden size). File size follows from this formula, not
+counting padding at the end of the file:
+
+| H | Values | Approx. size | Note |
 |---:|---:|---:|---|
 | 16 | 12,337 | 24.7 KB | |
-| **32** | 24,673 | **49.3 KB** | **ที่ใช้อยู่** (ไฟล์จริง 49,408 ไบต์รวม padding) |
+| **32** | 24,673 | **49.3 KB** | **In use** (the real file is 49,408 bytes with padding) |
 | 64 | 49,345 | 98.7 KB | |
-| 128 | 98,689 | 197.4 KB | เกือบ 40% ของ SRAM ทั้งหมดของ ESP32 (~520 KB) |
+| 128 | 98,689 | 197.4 KB | Almost 40% of the ESP32's total SRAM (about 520 KB) |
 
-**ใหญ่ขึ้นไม่ได้ดีขึ้นเสมอ:**
+**Bigger is not always better:**
 
-| | hidden size เล็ก | hidden size ใหญ่ |
+| | Small hidden size | Large hidden size |
 |---|---|---|
-| ความละเอียดที่จับได้ | หยาบ อาจพลาดรูปแบบ | ละเอียดกว่า |
-| ไฟล์ / RAM | เล็ก | ใหญ่ขึ้นตามสัดส่วน |
-| ความเร็ว | เร็ว | ช้าลง (คำนวณต่อตำแหน่งมากขึ้น) |
-| ข้อมูลที่ต้องใช้ | น้อยกว่า | ต้องการมากกว่า ถ้าน้อยเกินไปอาจเกิด overfitting (จดจำตัวอย่างแทนที่จะสรุปรูปแบบ) |
+| Detail it can capture | Coarse; may miss patterns | Finer |
+| File / RAM | Small | Grows in proportion |
+| Speed | Fast | Slower (more computation per position) |
+| Data needed | Less | More; with too little, it may overfit (memorise examples instead of learning patterns) |
 
-อีกทางคือเพิ่ม **จำนวน hidden layer** (ลึกขึ้น) ซึ่งจับรูปแบบซับซ้อนกว่าแต่ช้ากว่า NNUE ของหมากรุกมักใช้ hidden layer ใหญ่ชั้นเดียวเพื่อความเร็ว โปรเจกต์นี้ก็เช่นกัน
+Another route is to add **more hidden layers** (go deeper), which captures more complex patterns but is slower. Chess
+NNUEs usually use a single large hidden layer for speed, and so does this project.
 
-**ผลทดสอบ (2026-11-21):** เทรน H = 16, 64, 128 เทียบ 32 ด้วยข้อมูลเดียวกัน ([EVALUATION.md](EVALUATION.md) ข้อ 8.1) loss ลดลงตามขนาด แต่ Elo ที่ node เท่ากันเพิ่มไม่มาก
-(H = 128 ราว +30) และที่เวลาเท่ากัน net ที่ใหญ่กว่า 32 ไม่คุ้ม (H = 64 เท่ากัน, H = 128 แย่กว่า) จึงคง **H = 32** ขนาดอื่นเทรนด้วย `wyrdmate-trainer ... <net_id> <hidden>` (อาร์กิวเมนต์ที่ 7)
-กำไรต่อรอบการเทรนที่ลดลง ([TRAINING.md](TRAINING.md) ข้อ 6) จึงไม่น่าใช่เพราะ 32 เล็กเกินไป น่าจะเป็นที่คุณภาพ/ความหลากหลายของข้อมูลมากกว่า (ยังเป็นข้อสันนิษฐาน)
+**Test result (2026-11-21):** nets with H = 16, 64 and 128 were trained against 32 on the same data
+([EVALUATION.md](EVALUATION.md), section 8.1). Loss falls with size, but the Elo gain at equal nodes is small (about
++30 for H = 128), and at equal time nets larger than 32 are not worth it (H = 64 ties, H = 128 is worse). So **H = 32**
+stays. Other sizes are trained with `wyrdmate-trainer ... <net_id> <hidden>` (argument 7). The engine accepts hidden
+sizes up to 128 (`MAX_HIDDEN` in `engine/src/nnue.rs`; accumulators are fixed-size so they need no allocation) and
+rejects larger nets with an error.
+The shrinking gain per training round ([TRAINING.md](TRAINING.md), section 6) is therefore probably not because 32 is
+too small; more likely it is the quality or variety of the data (still a hypothesis).
 
 ---
 
 ## 7. Input features
 
-การแปลงตำแหน่งเป็น input ต้องตรงกับ `Chess768` ของ bullet ทุกประการ:
+The conversion of a position into inputs must match bullet's `Chess768` exactly:
 
-- หมากของฝ่ายที่ถึงตาถือเป็น "ฝ่ายเรา" (feature 0–383) หมากของอีกฝ่ายเป็น feature 384–767
-- เมื่อฝ่ายดำถึงตา กระดานถูกพลิกแนวตั้ง (`ช่อง ^ 56`)
-- perspective ที่สอง (NTM) คือพลิกแนวตั้งพร้อมสลับสี
-- index ของ feature = `ออฟเซ็ตสี + 64 × ชนิดหมาก + ช่อง`
+- The side to move's pieces count as "ours" (features 0 to 383); the other side's pieces are features 384 to 767.
+- When Black is to move, the board is flipped vertically (`square ^ 56`).
+- The second perspective (NTM) is the vertical flip with colours swapped.
+- Feature index = `colour offset + 64 x piece type + square`.
 
 ---
 
 ## 8. Quantisation
 
-การเทรนใช้ weights เป็นทศนิยม แต่ไฟล์ที่ใช้จริงปัดเป็นจำนวนเต็ม `i16` เพื่อให้ไฟล์เล็กและคำนวณบน microcontroller ได้เร็ว เรียกว่า **quantisation**
+Training uses floating-point weights, but the file that is actually used is rounded to `i16` integers so the file is
+small and the net runs fast on a microcontroller. This is called **quantisation**.
 
-| ค่าคงที่ | ค่า | ใช้กับ |
+| Constant | Value | Used for |
 |---|---|---|
-| `QA` | 255 | weights และ bias ของ hidden layer (`l0w`, `l0b`) |
-| `QB` | 64 | weights ของ output layer (`l1w`) |
-| `QA × QB` | 16,320 | bias ของ output layer (`l1b`) |
-| `SCALE` | 400 | แปลง output เป็น cp |
+| `QA` | 255 | Hidden-layer weights and bias (`l0w`, `l0b`) |
+| `QB` | 64 | Output-layer weights (`l1w`) |
+| `QA x QB` | 16,320 | Output-layer bias (`l1b`) |
+| `SCALE` | 400 | Converts the output to cp |
 
-สูตรใน `engine/src/nnue.rs`:
+The formula in `engine/src/nnue.rs`:
 
 ```text
-out = Σ screlu(us[i]) · w[i] + Σ screlu(them[i]) · w[H+i]
+out = sum screlu(us[i]) * w[i] + sum screlu(them[i]) * w[H+i]
 out = out / QA + l1b
-score_cp = out · SCALE / (QA · QB)
+score_cp = out * SCALE / (QA * QB)
 ```
 
 ---
 
-## 9. รูปแบบไฟล์ `quantised.bin`
+## 9. The `quantised.bin` file format
 
-ไฟล์ไบนารี little-endian ของ `i16` เรียงต่อกัน:
+A little-endian binary file of consecutive `i16` values:
 
-| ลำดับ | ชื่อ | ขนาด (จำนวน i16) | ตัวคูณ |
+| Order | Name | Size (number of i16) | Multiplier |
 |---|---|---|---|
-| 1 | `l0w` weights ของ hidden layer (เรียงตาม feature) | 768 × H | QA |
-| 2 | `l0b` bias ของ hidden layer | H | QA |
-| 3 | `l1w` weights ของ output layer | 2 × H | QB |
-| 4 | `l1b` bias ของ output layer | 1 | QA × QB |
+| 1 | `l0w`: hidden-layer weights (ordered by feature) | 768 x H | QA |
+| 2 | `l0b`: hidden-layer bias | H | QA |
+| 3 | `l1w`: output-layer weights | 2 x H | QB |
+| 4 | `l1b`: output-layer bias | 1 | QA x QB |
 
-bullet เติมศูนย์ท้ายไฟล์ให้ขนาดเป็นพหุคูณของ 64 ไบต์ engine ตรวจว่าส่วนเกินน้อยกว่า 32 ค่า และคำนวณ H จากขนาดไฟล์อัตโนมัติ
-(ยังไม่เคยทดสอบกับ H ที่ไม่ใช่ 32) สำหรับ H = 32 เนื้อหาจริง 49,346 ไบต์ ไฟล์ **49,408 ไบต์**
+bullet pads the file with zeros to a multiple of 64 bytes. The engine checks that the excess is under 32 values and
+infers H from the file size. (Only H = 32 is used by accepted nets; the other sizes were used for the experiment in
+section 6.) For H = 32 the real content is 49,346 bytes and the file is **49,408 bytes**.
 
-**งบหน่วยความจำบนบอร์ด** (ประมาณจากขนาดไฟล์ ยังไม่ได้วัดบนบอร์ดจริง):
+**Memory budget on the board** (estimated from file size; not measured on a real board):
 
-| รายการ | ขนาดโดยประมาณ |
+| Item | Approx. size |
 |---|---|
-| weights ของ net (อ่านจาก flash ได้) | 49 KB |
-| accumulator 2 perspective × 32 | น้อยกว่า 1 KB |
-| SRAM ทั้งหมดของ ESP32 | ประมาณ 520 KB |
+| Net weights (can be read from flash) | 49 KB |
+| Accumulator, 2 perspectives x 32 | under 1 KB |
+| Total ESP32 SRAM | about 520 KB |
 
 ---
 
-## 10. สถานะปัจจุบัน
+## 10. Current state
 
-net ที่ผ่านการรับอยู่ใน `nets/` (`wyrd-i` ถึง `wyrd-ix`, `wyrd-1`, `wyrd-1-i` และ `wyrd-1-ii`) ทุกตัวมีโครงสร้างเดียวกัน (H = 32) ที่มาและผลแข่งของแต่ละตัวอยู่ใน [`../nets/RECORDS.md`](../nets/RECORDS.md)
+The accepted nets in `nets/` (`wyrd-i` to `wyrd-ix`, `wyrd-1`, `wyrd-1-i` and `wyrd-1-ii`) all share one structure
+(H = 32). The provenance and match results of each are in [`../nets/RECORDS.md`](../nets/RECORDS.md).
 
-การเปลี่ยนโครงสร้าง (hidden size, จำนวน layer, feature, `QA`/`QB`/`SCALE`) ต้องแก้ทุกฝั่งพร้อมกันและเทรนใหม่:
-`trainer/src/main.rs` ↔ `engine/src/nnue.rs` ↔ `firmware/` (ดู [ARCHITECTURE.md](ARCHITECTURE.md) ข้อ 5)
+Changing the structure (hidden size, layer count, features, `QA`/`QB`/`SCALE`) requires changing every side at once and
+retraining: `trainer/src/main.rs`, `engine/src/nnue.rs` and `firmware/` (see [ARCHITECTURE.md](ARCHITECTURE.md),
+section 5).

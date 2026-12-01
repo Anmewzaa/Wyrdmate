@@ -1,212 +1,240 @@
-# Training: วิธีสร้าง net
+# Training: how a net is made
 
-เอกสารนี้อธิบายกระบวนการสร้าง net ตั้งแต่ข้อมูลดิบจนถึงไฟล์ผลลัพธ์ ผู้อ่านไม่จำเป็นต้องมีพื้นฐาน AI
-ถ้ายังไม่รู้ว่า net คืออะไร อ่าน [NET.md](NET.md) ก่อน ส่วนการตัดสินว่า net ใหม่ดีกว่าหรือไม่ ดู [EVALUATION.md](EVALUATION.md)
+> Thai version: [th/TRAINING.md](th/TRAINING.md)
 
-**สารบัญ:** [1. ภาพรวม](#1-ภาพรวม) · [2. ขั้นตอน](#2-ขั้นตอน) · [3. Training คืออะไร](#3-training-คืออะไร) · [4. สูตรที่ใช้ (D-010)](#4-สูตรที่ใช้-d-010) ·
-[5. ประวัติรอบ](#5-ประวัติรอบ) · [6. ขีดจำกัดของวงวน](#6-ขีดจำกัดของวงวน) · [7. คำถามที่พบบ่อย](#7-คำถามที่พบบ่อย) · [8. ข้อมูลที่ต้องบันทึก](#8-ข้อมูลที่ต้องบันทึกทุกครั้งที่ได้-net-ใหม่)
+This document explains the process of making a net, from raw data to the output file. No AI background is required. If
+you do not yet know what a net is, read [NET.md](NET.md) first. For deciding whether a new net is better, see
+[EVALUATION.md](EVALUATION.md).
+
+**Contents:** [1. Overview](#1-overview) · [2. Steps](#2-steps) · [3. What training is](#3-what-training-is) ·
+[4. The recipe (D-010)](#4-the-recipe-d-010-wdl-revised-by-d-012) · [5. Round history](#5-round-history) ·
+[6. Limits of the loop](#6-limits-of-the-loop) · [7. FAQ](#7-faq) · [8. What to record](#8-what-to-record-for-every-new-net)
 
 ---
 
-## 1. ภาพรวม
+## 1. Overview
 
-Wyrdmate มี 3 ส่วน (กฎหมากรุก, search, evaluation) **training หมายถึงการปรับปรุง evaluation (net) เท่านั้น** ([ARCHITECTURE.md](ARCHITECTURE.md) ข้อ 2)
+Wyrdmate has three parts (the rules, search and evaluation). **Training improves only the evaluation (the net)**
+([ARCHITECTURE.md](ARCHITECTURE.md), section 2).
 
-วิธีที่ใช้คือ **supervised learning** (เรียนรู้จากเฉลย) ด้วย [bullet](https://github.com/jw1912/bullet) ไม่ใช่ reinforcement learning แบบ AlphaZero (D-002)
-เฉลยมาจาก self-play ของ engine เอง **ไม่ใช้ Stockfish เป็นครู** (Stockfish ใช้วัดความแรงเท่านั้น)
+The method is **supervised learning** (learning from labelled examples) with [bullet](https://github.com/jw1912/bullet),
+not AlphaZero-style reinforcement learning (D-002). The labels come from the engine's own self-play. **Stockfish is not
+used as a teacher**; it is used only to measure strength.
 
-## 2. ขั้นตอน
+## 2. Steps
 
 ```text
- [1] self-play        [2] แปลง/สับ        [3] training        [4] ใส่ net ใน engine
- สร้างข้อมูล   ──▶    ข้อมูล        ──▶   bullet       ──▶    + A/B match
- (datagen)            (bullet-utils)      (trainer)            │
-   ▲                                                           │ ชนะชัดเจน (ขอบล่าง Elo > 0)
-   └────────────── [5] ใช้ net ใหม่สร้างข้อมูลรอบถัดไป ◀────────┘
-                                                               │
-                                                      [6] ฝังลง ESP32 (ยังไม่ได้ทำ)
+ [1] self-play        [2] convert/shuffle   [3] training       [4] put the net in the engine
+ generate data  --->  the data         --->  bullet       --->  + A/B match
+ (datagen)            (bullet-utils)         (trainer)            |
+   ^                                                              | clearly stronger (lower bound of Elo > 0)
+   +------------- [5] use the new net to generate the next round <+
+                                                                  |
+                                                         [6] embed in an ESP32 (not done yet)
 ```
 
-### ขั้นที่ 1: self-play สร้างข้อมูล (`datagen`)
+### Step 1: self-play generates data (`datagen`)
 
-ให้ engine เล่นกับตัวเองหลายพันเกม บันทึกทุกตำแหน่งที่เข้าเกณฑ์ลงไฟล์ รูปแบบหนึ่งบรรทัด:
+The engine plays thousands of games against itself and writes every qualifying position to a file, one line each:
 
 ```text
 rnb1kbnr/ppqppp2/6p1/1Bp4p/4P3/5P2/PPPP2PP/RNBQK1NR w KQkq h6 0 5 | 0 | 0.5
-└──────────────────── FEN: สภาพกระดาน ──────────────────────────┘   │    └ ผลสุดท้ายของเกม: 1.0 ขาวชนะ / 0.5 เสมอ / 0.0 ดำชนะ
-                                                                    └ คะแนนที่ engine ให้ (cp มุมมองฝ่ายขาว)
++--------------------- FEN: the board ----------------------------+   |    + final game result: 1.0 White wins / 0.5 draw / 0.0 Black wins
+                                                                      + the engine's score (cp, White's point of view)
 ```
 
-- 1 เกม ≈ 120 บรรทัด ทุกบรรทัดของเกมเดียวกันมี "ผลสุดท้าย" เหมือนกัน (เขียนย้อนหลังหลังเกมจบ) ค่า `0.5` ไม่ได้แปลว่าตำแหน่งนั้นเสมอ แต่เกมนั้น *จบ* ด้วยการเสมอ
-- **ต่อหนึ่งเกม:** เดินสุ่ม 8–9 ตาแรกเพื่อให้เกมต่างกัน (ทิ้งและสุ่มใหม่ถ้าเสียเปรียบเกิน 3 เบี้ย) → engine เล่นต่อด้วย node limit ที่กำหนด (ปกติ 5,000)
-  → บันทึกเฉพาะตำแหน่ง **quiet** (ไม่ถูกรุก, move ที่เดินไม่ใช่ capture/promotion, คะแนนไม่ใช่รุกฆาต)
-  → จบเมื่อรุกฆาต / เสมอตามกติกา / คะแนนเกิน ±1,500 ติดกัน 4 ตา (ตัดสินให้ชนะ) / ครบ 300 ตา (นับเสมอ)
+- One game is about 120 lines. Every line of one game carries the same "final result" (written backwards after the game
+  ends). A `0.5` does not mean that position is drawn; it means the game *ended* in a draw.
+- **Per game:** play 8 to 9 random opening plies so games differ (discard and re-roll if one side is more than 3 pawns
+  down), then the engine plays on with the given node limit (usually 5,000), recording only **quiet** positions (not in
+  check, the move played is not a capture or promotion, the score is not a mate score). The game ends on checkmate, a
+  draw by the rules, a score beyond ±1,500 for four plies in a row (adjudicated as a win), or after 300 plies
+  (counted as a draw).
 
 ```bash
-wyrdmate-datagen [เกม] [nodes] [seed] [ไฟล์ออก] [net.bin (ไม่บังคับ)]
-wyrdmate-datagen 2500 5000 81 data/r7part81.txt nets/wyrd-vi.bin   # ตัวอย่างรอบ 7 (r7a)
+wyrdmate-datagen [games] [nodes] [seed] [output file] [net.bin (optional)]
+wyrdmate-datagen 2500 5000 81 data/r7part81.txt nets/wyrd-vi.bin   # example from round 7 (r7a)
 ```
 
-ระบุ `net.bin` เพื่อให้ engine ใช้ net นั้นประเมินระหว่างเล่น (ตั้งแต่รอบ 2) รันได้หลายโปรเซสพร้อมกันโดยใช้ seed ต่างกัน
-(รอบละ 4 งาน × 2,500 เกม ใช้เวลาราว 10 นาทีบนเครื่องพัฒนา)
+Give a `net.bin` to make the engine evaluate with that net while playing (from round 2). Several processes can run at
+once with different seeds (4 jobs of 2,500 games per round took about 10 minutes on the development machine).
 
-### ขั้นที่ 2: แปลงและสับข้อมูล (`bullet-utils`)
+### Step 2: convert and shuffle (`bullet-utils`)
 
-bullet อ่านไฟล์ข้อความของ datagen ตรง ๆ ไม่ได้ ต้องแปลงเป็นไบนารีก่อน แล้ว **สับ (shuffle)** เพราะตำแหน่งติดกันในเกมเดียวกันคล้ายกันมาก
-ถ้าป้อนตามลำดับ net จะเรียนแบบเอนเอียง
+bullet cannot read datagen's text file directly. It has to be converted to binary and then **shuffled**, because
+neighbouring positions in one game are very similar and feeding them in order would bias what the net learns.
 
 ```bash
-cat data/r6all.txt data/r7part*.txt > data/r7all.txt        # ข้อมูลทุกรอบรวมกัน
+cat data/r6all.txt data/r7part*.txt > data/r7all.txt        # the data from all rounds together
 bullet-utils convert --from text --input data/r7all.txt --output data/r7all.data --threads 4
 bullet-utils shuffle --input data/r7all.data --output data/r7train.data --mem-used-mb 1024
 ```
 
-`bullet-utils` ไม่ได้อยู่ในโครงการ ต้อง build จาก repository ของ bullet (`crates/utils`)
+`bullet-utils` is not part of this project; build it from the bullet repository (`crates/utils`).
 
-### ขั้นที่ 3: training ด้วย bullet (`trainer`)
+### Step 3: train with bullet (`trainer`)
 
 ```bash
 wyrdmate-trainer <data.data> [superbatches=20] [batches_per_sb=1000] [batch_size=16384] [wdl=0.5] [net_id=wyrd] [hidden=32]
-wyrdmate-trainer data/r7train.data 200 402 16384 0.0 r7a      # สูตรปัจจุบัน
+wyrdmate-trainer data/r7train.data 200 402 16384 0.1 r7a      # current recipe (wdl 0.1 since round 8)
 ```
 
-- ตั้ง `batches_per_sb × batch_size` ให้ใกล้เคียงจำนวนตำแหน่งในชุดข้อมูล (หนึ่ง superbatch ≈ ข้อมูลหนึ่งรอบ) เช่น 6,579,953 ตำแหน่ง ÷ 16,384 ≈ 402
-- บน GPU ต้อง build ด้วย `--features cuda` และบน Windows เพิ่ม `%CUDA_PATH%\bin\x64` ใน `PATH` (ไม่งั้นไม่พบ `cublas64_13.dll`) และรันจาก PowerShell
-  ใช้เวลาราว 36 วินาทีต่อ 200 superbatches บน RTX 4060 (ข้อมูล ~6.6 ล้านตำแหน่ง)
+- Set `batches_per_sb x batch_size` close to the number of positions in the data (one superbatch is about one pass over
+  the data). For example 6,579,953 positions / 16,384 is about 402.
+- For the GPU, build with `--features cuda`. On Windows add `%CUDA_PATH%\bin\x64` to `PATH` (otherwise
+  `cublas64_13.dll` is not found) and run from PowerShell. 200 superbatches took about 36 seconds on an RTX 4060 (about
+  6.6 million positions).
 
-ผลลัพธ์อยู่ใน `checkpoints/<net_id>-<superbatch>/` (ไม่เข้า git):
+The output goes to `checkpoints/<net_id>-<superbatch>/` (not in git):
 
-| ไฟล์ | คืออะไร |
+| File | What it is |
 |---|---|
-| `quantised.bin` | **net ที่ใช้งานจริง** (~48 KB) |
-| `raw.bin` | weights ทศนิยมเต็มรูปแบบ ใช้เทรนต่อ |
-| `optimiser_state/` | สถานะของ optimiser ใช้เมื่อเทรนต่อ |
-| `log.txt` | บันทึก loss (`superbatch,batch,loss`) เขียนตอนบันทึก checkpoint |
+| `quantised.bin` | **The net that is actually used** (about 48 KB) |
+| `raw.bin` | Full floating-point weights, used to continue training |
+| `optimiser_state/` | Optimiser state, used when continuing training |
+| `log.txt` | The loss log (`superbatch,batch,loss`), written when a checkpoint is saved |
 
-### ขั้นที่ 4: ใส่ net ใน engine แล้วแข่ง
+### Step 4: put the net in the engine and play
 
 ```text
 setoption name EvalFile value checkpoints/r7a-200/quantised.bin
 setoption name Nodes value 10000
 ```
 
-แล้วรัน A/B match กับ net เดิมด้วย `scripts/ab.ps1` ([EVALUATION.md](EVALUATION.md) ข้อ 3)
+Then run an A/B match against the old net with `scripts/ab.ps1` ([EVALUATION.md](EVALUATION.md), section 3).
 
-> **กฎของโครงการ:** net ใหม่ถูกรับก็ต่อเมื่อชนะ **เกิน error bar** loss ที่ต่ำลงอย่างเดียวไม่เป็นหลักฐาน
+> **Project rule:** a new net is accepted only if it wins **by more than the error bar**. A lower loss alone is not
+> evidence.
 
-### ขั้นที่ 5: วนซ้ำ
+### Step 5: repeat
 
-ถ้า net ผ่าน ใช้ engine ที่ใช้ net นั้นสร้างข้อมูลรอบใหม่ (ระบุ `net.bin` ท้ายคำสั่ง datagen) แล้วเทรนและแข่งอีกครั้ง
+If the net passes, use an engine with that net to generate the next round of data (give `net.bin` at the end of the
+datagen command), then train and play again.
 
-### ขั้นที่ 6: ฝังลง ESP32 (ยังไม่ได้ทำ)
+### Step 6: embed in an ESP32 (not done yet)
 
-แยกส่วนอ่าน net และคำนวณเป็นโค้ด `no_std` ที่ใช้ `i16` ทดสอบบนพีซีก่อนว่าผลตรงกับ engine ทุกตำแหน่ง แล้วฝัง net ด้วย `include_bytes!` ดู [ROADMAP.md](ROADMAP.md)
+Split out the net reading and computation as `no_std` code using `i16`, test on a PC that it matches the engine on every
+position, then embed the net with `include_bytes!`. See [ROADMAP.md](ROADMAP.md).
 
 ---
 
-## 3. Training คืออะไร
+## 3. What training is
 
-bullet ทำกระบวนการต่อไปนี้ซ้ำกับทุกตำแหน่งหลายรอบ:
+bullet repeats the following on every position, many times:
 
-1. ให้ net **ทำนายคะแนน** ของตำแหน่ง
-2. เทียบกับ **เฉลย** แล้วคำนวณ **loss** (ยิ่งคลาดเคลื่อนมาก ยิ่งสูง)
-3. **ปรับ weights** ทีละเล็กน้อยในทิศทางที่ทำให้ loss ลดลง (optimiser ที่ใช้คือ AdamW)
-4. ทำซ้ำเป็นล้านครั้ง
+1. Make the net **predict the score** of a position.
+2. Compare with the **target** and compute the **loss** (the larger the error, the higher the loss).
+3. **Adjust the weights** a little in the direction that reduces the loss (the optimiser is AdamW).
+4. Repeat millions of times.
 
-**เฉลย** เป็นการผสมสองอย่าง:
+The **target** is a mix of two things:
 
 ```text
-เฉลย = wdl × ผลเกม  +  (1 − wdl) × sigmoid(คะแนน engine / 400)
+target = wdl x game result  +  (1 - wdl) x sigmoid(engine score / 400)
 ```
 
-- `wdl` คือ weight ที่ให้ผลแพ้/เสมอ/ชนะจริง (ค่าตั้งต้นของ trainer 0.5 แต่ **ใช้ 0.1 ตั้งแต่รอบ 8** ตาม D-012 ก่อนหน้านั้นใช้ 0.0 ตาม D-010)
-  - ค่าสูง: net เรียนจากผลจริง แต่ผลเกมมี noise มาก โดยเฉพาะเมื่อเสมอเป็นส่วนใหญ่
-  - ค่าต่ำ: net เรียนแบบคะแนนของ engine เป็นหลัก เสถียรกว่า แต่เก่งไม่เกิน engine ที่เป็นผู้สอนมากนัก
-- `sigmoid` แปลง cp เป็นช่วง 0–1 ให้อยู่สเกลเดียวกับผลเกม
+- `wdl` is the weight given to the real loss/draw/win result. The trainer's default is 0.5, but **0.1 has been used since
+  round 8** under D-012 (0.0 before that, under D-010).
+  - High: the net learns from real results, but results are noisy, especially when most games are drawn.
+  - Low: the net learns mostly the engine's scores. Steadier, but it is unlikely to be much better than the engine that
+    taught it.
+- `sigmoid` converts cp to a 0 to 1 range, on the same scale as the game result.
 
-| คำที่เจอใน log | ความหมาย |
+| Term seen in logs | Meaning |
 |---|---|
-| **batch** | ข้อมูลก้อนหนึ่ง (16,384 ตำแหน่ง) ที่ใช้ปรับ weights หนึ่งครั้ง |
-| **superbatch** | ชุดของ batch หลายก้อน ครบแล้วบันทึก checkpoint หนึ่งครั้ง |
-| **loss** | ความคลาดเคลื่อนจากเฉลย ยิ่งน้อยยิ่งทายใกล้ **เปรียบเทียบข้ามชุดข้อมูลไม่ได้** |
-| **learning rate** | ขนาดก้าวของการปรับ weights (ลดเป็นขั้นช่วงท้าย) |
+| **batch** | A chunk of data (16,384 positions) used for one weight update |
+| **superbatch** | A group of batches; a checkpoint is saved after each one |
+| **loss** | Error from the target; lower means closer. **It cannot be compared across datasets** |
+| **learning rate** | The step size of weight updates (dropped in stages near the end) |
 
 ---
 
-## 4. สูตรที่ใช้ (D-010, แก้ `wdl` โดย D-012)
+## 4. The recipe (D-010, `wdl` revised by D-012)
 
-จากการทดลองของโครงการ (แมตช์ 600 เกมเทียบรุ่นก่อน):
+From the project's experiments (600-game matches against the previous version):
 
-- **`wdl = 0.1`** (D-012 ตั้งแต่รอบ 8): ผสมผลเกมจริง 10% กับคะแนนของ engine 90% ทดสอบบนข้อมูลรอบ 8 ชุดเดียวกัน: 0.0 ได้ −9 / −12 Elo, **0.1 ได้ +57 / +80**, 0.2 ได้ +20 / +38, 0.3 ได้ −60 / −22, 0.4 ได้ −114 / −113 (ที่ 10k / 50k node เทียบ wyrd-vii; EVALUATION.md ข้อ 8.3) ผสมน้อยช่วย ผสมมากพัง
-- ก่อนรอบ 8 ใช้ `wdl = 0.0` (D-010): ตอนนั้น wdl 0.5 ได้ −148 ± 24 Elo และ 0.3 ได้ −35 ± 19 เทียบ material eval ขณะที่ 0.0 ได้ +115 ± 23 (ข้อมูลรอบแรกเสมอ ~80%)
-- เทรน 200 superbatches
-- ตั้งแต่รอบ 3 เทรนจาก **ข้อมูลทุกรอบรวมกัน** (ข้อมูลรอบ 3 อย่างเดียวได้ +63 เทียบ wyrd-ii ส่วนรอบ 2+3 รวมกันได้ +81)
+- **`wdl = 0.1`** (D-012, since round 8): mix 10% real result with 90% engine score. Tested on the same round 8 data:
+  0.0 gave -9 / -12 Elo, **0.1 gave +57 / +80**, 0.2 gave +20 / +38, 0.3 gave -60 / -22, 0.4 gave -114 / -113 (at 10k /
+  50k nodes against wyrd-vii; EVALUATION.md, section 8.3). A little mixing helps and a lot breaks it.
+- Before round 8 the recipe used `wdl = 0.0` (D-010): at that time wdl 0.5 gave -148 ± 24 Elo and 0.3 gave -35 ± 19
+  against the material eval, while 0.0 gave +115 ± 23 (round 1 data was about 80% draws).
+- Train for 200 superbatches.
+- From round 3, train on **the data of all rounds together** (round 3 data alone gave +63 against wyrd-ii, while rounds 2
+  and 3 combined gave +81).
 
-คำอธิบาย (ผลเกมมี noise เมื่อเสมอเป็นส่วนใหญ่ ข้อมูลที่หลากหลายกว่าช่วยได้) เป็น **สมมติฐาน ยังไม่ได้ทดสอบแยก** ควรทบทวนถ้าข้อมูลไม่ได้เสมอเป็นส่วนใหญ่อีกต่อไป
-(รอบแรกเสมอราว 80%)
+The explanation (results are noisy when most games are draws, and more varied data helps) is a **hypothesis and has not
+been tested separately**. It should be revisited if the data is no longer mostly draws (round 1 was about 80% draws).
 
 ---
 
-## 5. ประวัติรอบ
+## 5. Round history
 
-| รอบ | ผู้เล่นสร้างข้อมูล | ตำแหน่งใหม่ | ตำแหน่งสะสมที่ใช้เทรน | net ที่ได้ | ผลเทียบรุ่นก่อน (10k node) |
+| Round | Data player | New positions | Cumulative positions trained on | Resulting net | Result against previous (10k nodes) |
 |---:|---|---:|---:|---|---|
-| 1 | material eval | ~1.25 ล้าน | ~1.25 ล้าน | wyrd-i (ใช้สร้างข้อมูลเท่านั้น) | +14 ± 20 เทียบ material eval ไม่รับ |
+| 1 | material eval | ~1.25 million | ~1.25 million | wyrd-i (used to generate data only) | +14 ± 20 against material eval, not accepted |
 | 2 | wyrd-i | 1,274,079 | 1,274,079 | wyrd-ii | +117 ± 22 |
 | 3 | wyrd-ii | 1,139,979 | 2,414,058 | wyrd-iii | +81 ± 22 |
 | 4 | wyrd-iii | 1,063,137 | 3,477,195 | wyrd-iv | +31 ± 22 |
 | 5 | wyrd-iv (search s9) | 1,058,916 | 4,536,111 | wyrd-v | +64 ± 25 |
 | 6 | wyrd-v (search s9) | 1,024,739 | 5,560,850 | wyrd-vi | +47 ± 25 |
-| 7 | wyrd-vi (search s9) | 1,023,103 | 6,579,953 | r7a (ไม่รับ) | +39 ± 26 ที่ 10k แต่ ~+18 ± 18 ที่ 50k ไม่ผ่านชัดเจน |
-| 7 | wyrd-vi (search s9), 20,000 node ต่อ move | 1,033,756 | 6,594,606 | r7b (ไม่รับ) | +22 ± 25 ที่ 10k, +14 ± 24 ที่ 50k |
-| 7 | wyrd-vi (**search s10**) | 1,037,064 | 6,597,914 | **wyrd-vii** | +34 ± 25 ที่ 10k, ~+29 ± 18 ที่ 50k (รวม 2 ชุด) |
-| 8 | wyrd-vii (search s11) | 1,049,269 | 7,647,183 | r8a (wdl 0.0 ไม่รับ) | −9 ± 25 ที่ 10k, −12 ± 24 ที่ 50k |
-| 8 | wyrd-vii (search s11) | 1,049,269 | 7,647,183 | **wyrd-viii** (wdl 0.1) | **+57 ± 26 ที่ 10k, +80 ± 25 ที่ 50k** (ชุดอิสระ +79, +63) |
-| 9 | wyrd-viii (search s11) | 1,046,337 | 8,693,520 | **wyrd-ix** (wdl 0.1) | ≈ +25 ± 15 ที่ 10k, ≈ +24 ± 14 ที่ 50k (รวม 3 ชุดอิสระ 1,800 เกม แต่ละชุดเดี่ยว ๆ +8 ถึง +41) |
-| 9 (ตัดซ้ำ) | wyrd-viii (search s11) | 1,046,337 | 5,803,975 (จาก 8,693,520 ด้วย `scripts/dedup.py`) | **wyrd-1** (wdl 0.1) | **≈ +62 ± 14 ที่ 10k, ≈ +53 ± 15 ที่ 50k** เทียบ wyrd-ix (3 ชุด 600 เกม ผ่านทุกชุดเดี่ยว ๆ +44 ถึง +70) |
-| 10 (ตัดซ้ำ, 42,000 เกม) | wyrd-1 (search s11) | 4,391,576 | 8,795,946 (จาก 13,085,096 ด้วย `scripts/dedup.py`) | **wyrd-1-i** (wdl 0.1) | **≈ +74 ± 14 ที่ 10k, ≈ +71 ± 14 ที่ 50k** เทียบ wyrd-1 (3 ชุด 600 เกม ผ่านทุกชุดเดี่ยว ๆ +63 ถึง +85) |
-| 11 (ตัดซ้ำ, 42,000 เกม) | wyrd-1-i (search s11) | ≈ 4.34M (ก่อนตัดซ้ำ) | 11,746,246 (จาก 13,132,841 ด้วย `scripts/dedup.py`) | **wyrd-1-ii** (wdl 0.1) | **≈ +40 ± 14 ที่ 10k, ≈ +51 ± 14 ที่ 50k** เทียบ wyrd-1-i (3 ชุด 600 เกม ผ่านทุกชุดเดี่ยว ๆ +30 ถึง +58; เฉลี่ยสองการเทรน ≈ +29 / +45) |
+| 7 | wyrd-vi (search s9) | 1,023,103 | 6,579,953 | r7a (not accepted) | +39 ± 26 at 10k but about +18 ± 18 at 50k, clearly failing |
+| 7 | wyrd-vi (search s9), 20,000 nodes per move | 1,033,756 | 6,594,606 | r7b (not accepted) | +22 ± 25 at 10k, +14 ± 24 at 50k |
+| 7 | wyrd-vi (**search s10**) | 1,037,064 | 6,597,914 | **wyrd-vii** | +34 ± 25 at 10k, about +29 ± 18 at 50k (two sets pooled) |
+| 8 | wyrd-vii (search s11) | 1,049,269 | 7,647,183 | r8a (wdl 0.0, not accepted) | -9 ± 25 at 10k, -12 ± 24 at 50k |
+| 8 | wyrd-vii (search s11) | 1,049,269 | 7,647,183 | **wyrd-viii** (wdl 0.1) | **+57 ± 26 at 10k, +80 ± 25 at 50k** (independent set +79, +63) |
+| 9 | wyrd-viii (search s11) | 1,046,337 | 8,693,520 | **wyrd-ix** (wdl 0.1) | about +25 ± 15 at 10k, about +24 ± 14 at 50k (three independent sets of 1,800 games pooled; single sets +8 to +41) |
+| 9 (deduplicated) | wyrd-viii (search s11) | 1,046,337 | 5,803,975 (from 8,693,520 with `scripts/dedup.py`) | **wyrd-1** (wdl 0.1) | **about +62 ± 14 at 10k, about +53 ± 15 at 50k** against wyrd-ix (three 600-game sets, every single set passes: +44 to +70) |
+| 10 (deduplicated, 42,000 games) | wyrd-1 (search s11) | 4,391,576 | 8,795,946 (from 13,085,096 with `scripts/dedup.py`) | **wyrd-1-i** (wdl 0.1) | **about +74 ± 14 at 10k, about +71 ± 14 at 50k** against wyrd-1 (three 600-game sets, every single set passes: +63 to +85) |
+| 11 (deduplicated, 42,000 games) | wyrd-1-i (search s11) | about 4.34M (before deduplication) | 11,746,246 (from 13,132,841 with `scripts/dedup.py`) | **wyrd-1-ii** (wdl 0.1) | **about +40 ± 14 at 10k, about +51 ± 14 at 50k** against wyrd-1-i (three 600-game sets, every single set passes: +30 to +58; average of two training runs about +29 / +45) |
 
-รอบ 2–4 เล่นด้วย search รุ่นเก่า (s1) ตั้งแต่รอบ 5 ใช้ s9 ผลของรอบ 5 จึงปนกันระหว่างข้อมูลที่ label ดีขึ้นกับข้อมูลที่มากขึ้น ไม่ได้แยก
-รายละเอียดของแต่ละ net (คำสั่ง, seed, commit) อยู่ใน [`../nets/RECORDS.md`](../nets/RECORDS.md)
-
----
-
-## 6. ขีดจำกัดของวงวน
-
-กำไรต่อรอบ: +115, +81, +31, +64, +47 แล้วรอบ 7 ไม่ผ่านเกณฑ์ แนวโน้มคือลดลง สาเหตุที่เป็นไปได้ (ยังไม่ได้แยก):
-
-1. **net เล็กเกินไป** (hidden size 32) ทดสอบแล้วว่าไม่น่าใช่: net ใหญ่ขึ้นเพิ่ม Elo ที่ node เท่ากันได้ไม่มาก และไม่คุ้มที่เวลาเท่ากัน ([EVALUATION.md](EVALUATION.md) ข้อ 8.1)
-2. **ข้อมูลที่ engine สร้างเองไม่มีสิ่งใหม่ให้เรียน** (คุณภาพ label ถูกจำกัดด้วย node limit ของ datagen)
-3. **เทรนซ้ำกับชุดข้อมูลเดิม** จน net จดจำแทนที่จะสรุปรูปแบบ
-
-ทางที่ไม่ต้องใช้ RAM เพิ่ม: ปรับ search ต่อ, datagen ที่ node สูงขึ้น, ข้อมูลมากขึ้นต่อรอบ, หรือสอน net เล็กจาก net ใหญ่ (distillation) ดู [ROADMAP.md](ROADMAP.md)
-สำหรับเป้าหมาย "weak but clever" การถึงขีดจำกัดไม่ใช่ปัญหา เพียงหยุดเมื่อถึงระดับที่ต้องการ แล้วควบคุมความแรงด้วย node limit ขณะเล่น
+Rounds 2 to 4 were played with an old search (s1); from round 5 it is s9. The round 5 result therefore mixes better
+labels with more data, and the two are not separated. The details of each net (commands, seeds, commit) are in
+[`../nets/RECORDS.md`](../nets/RECORDS.md).
 
 ---
 
-## 7. คำถามที่พบบ่อย
+## 6. Limits of the loop
 
-**bullet เล่นหมากรุกเองหรือไม่?** ไม่ bullet เพียงอ่านข้อมูลและปรับ weights ผู้เล่นคือ engine ของโครงการ
+Gain per round: +115, +81, +31, +64, +47, and then round 7 failed the rule. The trend is downward. Possible causes (not
+yet separated):
 
-**net รู้กฎหมากรุกหรือไม่?** ไม่ กฎอยู่ใน `cozy-chess` net รู้เพียงว่าตำแหน่งลักษณะใดมักดีหรือไม่ดี
+1. **The net is too small** (hidden size 32). Tested, and probably not the cause: bigger nets add little Elo at equal
+   nodes and are not worth it at equal time ([EVALUATION.md](EVALUATION.md), section 8.1).
+2. **The data the engine makes itself has nothing new to teach** (label quality is limited by datagen's node limit).
+3. **Re-training on the same data** until the net memorises instead of learning patterns.
 
-**net เลือก move ให้โดยตรงหรือไม่?** ไม่ net ให้คะแนนตำแหน่งเท่านั้น search ลองหลายทางแล้วเลือกทางที่ net ให้คะแนนตำแหน่งปลายทางดีที่สุด ([NET.md](NET.md) ข้อ 1)
-
-**เหตุใดจึงสุ่มเปิดเกม?** เพื่อให้แต่ละเกมต่างกัน (engine เล่นแบบ deterministic ถ้าไม่สุ่มทุกเกมเหมือนกัน) แต่ตำแหน่งจากการสุ่มอาจไม่เหมือนเกมจริง
-ผลกระทบต่อความแรงยังไม่ได้ทดสอบ (ทดลองเทียบกับ opening book ได้ เพราะการเทรนใช้เวลาสั้น)
-
-**เหตุใดผลเสมอรอบแรกจึงสูงราว 80%?** สันนิษฐานว่า engine รอบแรกใช้ material eval จึงรุกฆาตได้ไม่ดี และเกมที่ครบ 300 ตานับเป็นเสมอ ยังไม่ได้แยกสัดส่วนของแต่ละสาเหตุ
-
-**ควรเทรนกี่รอบ?** ไม่มีตัวเลขตายตัว ดูจากผล A/B ของแต่ละรอบ (ข้อ 6)
+Routes that need no extra RAM: more search work, datagen at higher node counts, more data per round, or teaching a small
+net from a big one (distillation); see [ROADMAP.md](ROADMAP.md). For the goal "weak but clever", reaching the limit is
+not a problem: stop at the level you want and control strength with the node limit at play time.
 
 ---
 
-## 8. ข้อมูลที่ต้องบันทึกทุกครั้งที่ได้ net ใหม่
+## 7. FAQ
 
-เพื่อให้สร้างซ้ำได้ (กฎเหล็กข้อ 1 ใน `CLAUDE.md`) ต้องบันทึกใน `nets/RECORDS.md`:
+**Does bullet play chess itself?** No. bullet only reads data and adjusts weights. The player is the project's engine.
 
-- git commit hash ของโค้ดตอนเทรน และ rev ของ bullet
-- ค่าที่ใช้กับ trainer (superbatches, batches_per_sb, batch_size, wdl, net_id)
-- ข้อมูลที่ใช้ (seed, nodes, จำนวนเกม, net และรุ่น search ที่ใช้สร้างข้อมูล, จำนวนตำแหน่ง)
-- ผลแข่งเทียบกับรุ่นก่อนหน้า (จำนวนเกม, Elo ± error bar)
+**Does the net know the rules of chess?** No. The rules are in `cozy-chess`. The net only knows which kinds of positions
+tend to be good or bad.
+
+**Does the net choose moves directly?** No. The net only scores positions. Search tries many lines and chooses the one
+whose end position the net scores best ([NET.md](NET.md), section 1).
+
+**Why random openings?** To make games differ (the engine is deterministic, so without randomness every game would be
+identical). Randomly reached positions may not look like real games. The effect on strength has not been tested
+(comparing against an opening book is possible because training is quick).
+
+**Why were round 1's draws about 80%?** Presumably because the round 1 engine used the material eval and could not
+checkmate well, and games that reach 300 plies are counted as draws. The share of each cause has not been separated.
+
+**How many rounds should one train?** There is no fixed number. Look at the A/B result of each round (section 6).
+
+---
+
+## 8. What to record for every new net
+
+For reproducibility (hard rule 1 in [`CLAUDE.md`](../CLAUDE.md)), the following must be recorded in `nets/RECORDS.md`:
+
+- The git commit hash of the code at training time, and the bullet revision.
+- The values given to the trainer (superbatches, batches_per_sb, batch_size, wdl, net_id).
+- The data used (seed, nodes, number of games, the net and search version that generated it, number of positions).
+- The match result against the previous version (number of games, Elo ± error bar).

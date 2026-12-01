@@ -1,68 +1,78 @@
-# สถาปัตยกรรมของ Wyrdmate
+# Architecture
 
-ภาพรวมการออกแบบระบบ และข้อกำหนดที่ `trainer`, `engine` และ `firmware` ต้องปฏิบัติตรงกัน
-รายละเอียดของ net อยู่ที่ [NET.md](NET.md) รายละเอียดของ search อยู่ที่ [SEARCH.md](SEARCH.md)
+> Thai version: [th/ARCHITECTURE.md](th/ARCHITECTURE.md)
 
-## 1. วัตถุประสงค์
+This document gives the design overview of Wyrdmate and the contracts that `trainer`, `engine` and `firmware` must
+honour together. Details of the net are in [NET.md](NET.md); details of the search are in [SEARCH.md](SEARCH.md).
 
-Wyrdmate เป็นโปรแกรมหมากรุกขนาดเล็กสำหรับบอร์ดระดับ ESP32 เป้าหมายคือ **เล่นอย่างสมเหตุสมผลและปรับระดับความแรงได้** (weak but clever)
-ไม่ได้มุ่งเป็น engine ที่แรงที่สุด ความแรงถูกควบคุมอย่างเปิดเผยด้วย node limit (`node_limit`) ไม่มีการลดความสามารถด้วยวิธีซ่อนเร้น
-(กฎเหล็กข้อ 6 ใน `CLAUDE.md`)
+## 1. Purpose
 
-## 2. องค์ประกอบ
+Wyrdmate is a small chess program for ESP32-class boards. The goal is to **play sensibly and have an adjustable
+strength** ("weak but clever"), not to be the strongest engine. Strength is controlled openly by a node limit
+(`node_limit`); there is no hidden handicapping (hard rule 6 in [`CLAUDE.md`](../CLAUDE.md)).
 
-| ส่วน | ตำแหน่ง | หน้าที่ | เรียนรู้ได้ |
+## 2. Components
+
+| Component | Location | Responsibility | Learned? |
 |---|---|---|---|
-| กฎหมากรุก | `cozy-chess` (ไลบรารีภายนอก) | สร้าง legal moves | ไม่ |
-| search | `engine/src/lib.rs` | เลือก move โดยคิดล่วงหน้า ([SEARCH.md](SEARCH.md)) | ไม่ |
-| evaluation (net) | `engine/src/nnue.rs` | ให้คะแนนตำแหน่งด้วย NNUE ([NET.md](NET.md)) | **ได้** |
-| UCI front end | `engine/src/main.rs` | สื่อสารกับโปรแกรมภายนอกตามโปรโตคอล UCI (options `Nodes`, `EvalFile`, `Hash`) | ไม่ |
-| datagen | `datagen/` | ให้ engine เล่นกับตัวเอง (self-play) และบันทึกตำแหน่ง | ไม่ |
-| trainer | `trainer/` | training net ด้วย bullet | — |
-| firmware | `firmware/` | รัน NNUE บน ESP32 (`no_std`) ยังเป็นโครงเปล่า | — |
-| web demo | `web/` | engine คอมไพล์เป็น WebAssembly สำหรับหน้าเล่นบนเว็บ ([`../web/README.md`](../web/README.md)) | — |
+| Chess rules | `cozy-chess` (external crate) | Legal move generation | No |
+| Search | `engine/src/lib.rs` | Choose a move by looking ahead ([SEARCH.md](SEARCH.md)) | No |
+| Evaluation (net) | `engine/src/nnue.rs` | Score a position with an NNUE ([NET.md](NET.md)) | **Yes** |
+| UCI front end | `engine/src/main.rs` | Talk to external programs over UCI (options `Nodes`, `EvalFile`, `Hash`) | No |
+| Data generator | `datagen/` | Self-play and recording of positions | No |
+| Trainer | `trainer/` | Train the net with bullet | n/a |
+| Firmware | `firmware/` | Run the NNUE on an ESP32 (`no_std`); skeleton only | n/a |
+| Web demo | `web/` | The engine compiled to WebAssembly for the browser page ([`../web/README.md`](../web/README.md)) | n/a |
 
-## 3. การไหลของข้อมูล
+## 3. Data flow
 
 ```text
-engine ──(เล่นเกม)──▶ datagen ──▶ data/*.txt ──[bullet-utils]──▶ *.data
-                                                                   │
-firmware ◀──(ฝังไฟล์ net)── nets/ ◀── checkpoints/ ◀── trainer (bullet)
+engine --(plays games)--> datagen --> data/*.txt --[bullet-utils]--> *.data
+                                                                      |
+firmware <--(embedded net)-- nets/ <-- checkpoints/ <-- trainer (bullet)
 ```
 
-วงวนพัฒนา (D-005): self-play ด้วย node limit → training → A/B match → ถ้า net ใหม่ชนะอย่างมีนัยสำคัญ ให้ใช้ net นั้นสร้างข้อมูลรอบถัดไป
-ขั้นตอนละเอียดอยู่ที่ [TRAINING.md](TRAINING.md) และเกณฑ์รับ net อยู่ที่ [EVALUATION.md](EVALUATION.md)
+The development loop (D-005): self-play with a node limit, training, A/B match, and if the new net wins with
+statistical significance it generates the data for the next round. The step-by-step procedure is in
+[TRAINING.md](TRAINING.md) and the acceptance rule is in [EVALUATION.md](EVALUATION.md).
 
-## 4. Search และการควบคุมความแรง
+## 4. Search and strength control
 
-- อัลกอริทึม: negamax + alpha-beta, quiescence search, iterative deepening และเทคนิค pruning/caching (รุ่น s1 ถึง s9) ดู [SEARCH.md](SEARCH.md)
-- `Searcher::new(node_limit)`: เมื่อนับ node ถึงขีดจำกัด search หยุดและคืนผลของ depth ล่าสุดที่เสร็จสมบูรณ์
-- UCI option `Nodes` มีค่าตั้งต้น 20,000 สั่ง `go nodes N` เพื่อเปลี่ยนเฉพาะ move เดียวได้ **engine ยังไม่มีระบบจับเวลา** (จำกัดได้เฉพาะ node)
-- คะแนนเป็น centipawn จากมุมมอง side to move รุกฆาตใช้ `MATE = 30000`
+- Algorithm: negamax with alpha-beta, quiescence search, iterative deepening, plus pruning and caching techniques
+  (versions s1 to s11); see [SEARCH.md](SEARCH.md).
+- `Searcher::new(node_limit)`: when the node count reaches the limit the search stops and returns the result of the
+  last fully completed depth.
+- The UCI option `Nodes` defaults to 20,000. `go nodes N` overrides it for a single move. **The engine has no time
+  management yet**; strength can be limited by nodes only.
+- Scores are in centipawns from the side to move's point of view. Mate is `MATE = 30000`.
 
 Public API:
 
 ```rust
 Searcher::new(node_limit).with_net(net).search(&board, max_depth) -> Option<(Move, cp)>
-Searcher::with_history(hashes)    // ไม่บังคับ: ประวัติเกมสำหรับตรวจ repetition
-Searcher::with_tt_kb(kb)          // ขนาด transposition table (ค่าตั้งต้น 64 KB, 0 = ปิด)
-evaluate(&board) -> i32           // material eval (ตัวตั้งต้นสำหรับเทียบกับ net)
+Searcher::with_history(hashes)    // optional: game history, for repetition detection
+Searcher::with_tt_kb(kb)          // transposition table size (default 64 KB, 0 = off)
+evaluate(&board) -> i32           // material eval (the baseline a net is compared with)
 legal_moves(&board) -> Vec<Move>
 ```
 
-## 5. ข้อควรระวังด้านความเข้ากันได้
+## 5. Compatibility surfaces
 
-การเปลี่ยนสิ่งต่อไปนี้ต้องแก้ทุกฝั่งพร้อมกันและ training ใหม่ (ดู `CLAUDE.md` หัวข้อ Compatibility surfaces):
+Changing any of the following requires changing every side at once and retraining (see "Compatibility surfaces" in
+[`CLAUDE.md`](../CLAUDE.md)):
 
-1. โครงสร้างของ net ใน `trainer/src/main.rs` ↔ `engine/src/nnue.rs` ↔ `firmware/` (hidden size, จำนวน layer, feature)
-2. ค่า `QA`, `QB`, `SCALE`
-3. ลำดับและการแมป feature
-4. รูปแบบข้อมูลข้อความของ datagen (`FEN | คะแนน | ผลเกม`) ซึ่ง `bullet-utils convert --from text` ใช้อ่าน
-5. Public API ของ `Searcher` ซึ่ง datagen, UCI front end และ `web/` ใช้
+1. The net shape in `trainer/src/main.rs`, `engine/src/nnue.rs` and `firmware/` (hidden size, layer count, features).
+2. The constants `QA`, `QB` and `SCALE`.
+3. The order and mapping of input features.
+4. The datagen text format (`FEN | score | result`), which `bullet-utils convert --from text` reads.
+5. The public API of `Searcher`, used by datagen, the UCI front end and `web/`.
 
-## 6. ข้อจำกัดปัจจุบัน
+## 6. Current limitations
 
-- ยังไม่มีโค้ดใน `firmware/` และยังไม่เคยรันบนบอร์ด ตัวเลขหน่วยความจำและความเร็วบนบอร์ดเป็นการประมาณทั้งหมด
-- search ยังใช้ `Vec` และ clone กระดานต่อ node (รวมถึง `accumulator_after` ที่ทำสำเนาต่อทุก move) firmware ต้องใช้บัฟเฟอร์ขนาดคงที่แทน
-- transposition table (64 KB) และตาราง history (16 KB) ต้องนับในงบ RAM ของ firmware
-- ผลวัดทั้งหมดเทียบกับรุ่นก่อนของโครงการเอง ส่วนผลเทียบ Stockfish จำกัดความแรงเป็นค่าประมาณหยาบ ไม่ใช่ Elo มาตรฐาน ([EVALUATION.md](EVALUATION.md))
+- `firmware/` contains no working code and nothing has run on a board. Every memory and speed figure for the board is
+  an estimate.
+- The search no longer allocates per node for move lists or accumulators (fixed-size stack buffers), but it still
+  clones the board per move. Firmware needs fixed buffers for the remaining history and the board copy as well.
+- The transposition table (64 KB) and the history table (16 KB) count against the firmware RAM budget.
+- Every measurement is against earlier versions of the project itself. The comparison with Stockfish uses a
+  strength-limited Stockfish and is a rough figure, not a standard Elo ([EVALUATION.md](EVALUATION.md)).

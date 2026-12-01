@@ -1,30 +1,37 @@
-# Evaluation: วัดความแรงและเกณฑ์รับ net / search
+# Evaluation: measuring strength and the acceptance rule for nets and search
 
-เอกสารนี้กำหนดวิธีตัดสินว่า net หรือ search รุ่นใหม่ **แรงกว่า** รุ่นเดิมหรือไม่ ซึ่งเป็นเงื่อนไขบังคับก่อนรับเข้าโครงการ (กฎเหล็กข้อ 2 ใน `CLAUDE.md`)
-และรวมผลวัดทั้งหมดไว้ที่เดียว ที่มาของ net แต่ละตัวอยู่ที่ [`../nets/RECORDS.md`](../nets/RECORDS.md)
+> Thai version: [th/EVALUATION.md](th/EVALUATION.md)
 
-**สารบัญ:** [1. หลักการ](#1-หลักการ) · [2. เครื่องมือ](#2-เครื่องมือ) · [3. ขั้นตอน A/B match](#3-ขั้นตอน-ab-match) · [4. เกณฑ์รับและข้อมูลที่ต้องบันทึก](#4-เกณฑ์รับและข้อมูลที่ต้องบันทึก) ·
-[5. Ladder](#5-ladder-ความแรงตาม-node-limit) · [6. เทียบ Stockfish](#6-เทียบ-stockfish-ไม้บรรทัดภายนอก) · [7. ผลของ search](#7-ผล-ab-ของ-search) · [8. ผลของ net](#8-ผล-ab-ของ-net) · [9. ข้อจำกัด](#9-ข้อจำกัดที่ต้องระบุเมื่อรายงานผล)
+This document defines how to decide whether a new net or search version is **stronger** than the old one, which is a
+mandatory condition for accepting it into the project (hard rule 2 in [`CLAUDE.md`](../CLAUDE.md)). It also collects all
+measurements in one place. The provenance of each net is in [`../nets/RECORDS.md`](../nets/RECORDS.md).
+
+**Contents:** [1. Principles](#1-principles) · [2. Tools](#2-tools) · [3. The A/B match procedure](#3-the-ab-match-procedure) ·
+[4. Acceptance rule and what to record](#4-acceptance-rule-and-what-to-record) · [5. Ladder](#5-ladder-strength-by-node-limit) ·
+[6. Comparison with Stockfish](#6-comparison-with-stockfish-an-external-ruler) · [7. Search A/B results](#7-search-ab-results) ·
+[8. Net A/B results](#8-net-ab-results) · [9. Limits to state when reporting](#9-limits-to-state-when-reporting-results)
 
 ---
 
-## 1. หลักการ
+## 1. Principles
 
-- **loss ที่ต่ำลงไม่ใช่หลักฐานว่าเล่นเก่งขึ้น** (net อาจจำข้อมูลได้ หรือข้อมูลเปลี่ยนจนเปรียบเทียบ loss ข้ามชุดข้อมูลไม่ได้)
-- ตัวตัดสินคือ **ผลแข่งจริง (A/B match)** ระหว่าง engine รุ่นใหม่กับรุ่นเดิมที่ node limit เท่ากัน
-- ผลต้องเกิน error bar: **ขอบล่างของ Elo ± ต้องมากกว่า 0**
-- รายงานผลตามจริง รวมถึงการทดลองที่ไม่ผ่าน (กฎเหล็กข้อ 7)
+- **A lower loss is not evidence of stronger play** (the net may have memorised the data, or the data changed so loss
+  cannot be compared across datasets).
+- The judge is the **real match result (A/B match)** between the new and the old engine at the same node limit.
+- The result must exceed the error bar: **the lower bound of Elo +- must be greater than 0**.
+- Report results honestly, including experiments that fail (hard rule 7).
 
-## 2. เครื่องมือ
+## 2. Tools
 
-| เครื่องมือ | หมายเหตุ |
+| Tool | Note |
 |---|---|
-| `fastchess` v1.8.3-alpha | ไม่อยู่ใน repository ดาวน์โหลด `fastchess-windows-x86-64.zip` จาก [releases](https://github.com/Disservin/fastchess/releases) วางที่ `tools/fastchess/` |
-| opening book | สร้างด้วย `engine/examples/book.rs` (ข้อ 3.1) |
-| `scripts/ab.ps1` | รัน A/B match ครบขั้นตอน (ข้อ 3.2) |
-| `scripts/monitor.py` | หน้าเว็บดูความคืบหน้า datagen, training และ A/B match (`python scripts/monitor.py` แล้วเปิด http://localhost:8765) |
+| `fastchess` v1.8.3-alpha | Not in the repository. Download `fastchess-windows-x86-64.zip` from [releases](https://github.com/Disservin/fastchess/releases) and put it in `tools/fastchess/` |
+| Opening book | Made with `engine/examples/book.rs` (section 3.1) |
+| `scripts/ab.ps1` | Runs the whole A/B procedure (section 3.2) |
+| `scripts/monitor.py` | Progress page for datagen, training and A/B matches (`python scripts/monitor.py`, then open http://localhost:8765) |
+| `engine/examples/bench.rs` | Fixed-node speed benchmark and result fingerprint. A change that only makes the engine faster must print the same moves, scores and node counts as before; only the time may differ |
 
-## 3. ขั้นตอน A/B match
+## 3. The A/B match procedure
 
 ### 3.1 Opening book
 
@@ -32,34 +39,38 @@
 cargo run --release -p wyrdmate-engine --example book -- 300 99 data/book.epd
 ```
 
-ได้ 300 ตำแหน่งเปิดเกมสุ่มที่สมดุล (seed 99) ใช้ชุดเดียวกันทุกการแข่งเพื่อเปรียบเทียบกันได้
+This gives 300 balanced random opening positions (seed 99). The same set is used for every match so results can be
+compared.
 
-> **ข้อควรระวัง: opening ซ้ำ.** engine จำกัด node เล่นซ้ำได้ผลเหมือนเดิมทุกครั้ง ถ้าสั่ง `-rounds` มากกว่าจำนวนตำแหน่งในชุด (300) เกมจะซ้ำกันเอง
-> Elo ที่ได้เท่าเดิมแต่ error bar แคบลงเกินจริง การเพิ่มเกมต้องใช้ชุด opening **อื่น** (seed อื่น ด้วย `-Book data\book2.epd`) แล้วรวมผลของชุดอิสระ
-> `ab.ps1` เตือนเมื่อ `-Rounds` เกินขนาดชุด
+> **Caution: repeated openings.** A node-limited engine replays identically, so if `-rounds` is larger than the number of
+> positions in the set (300), games repeat themselves. The Elo stays the same but the error bar becomes narrower than it
+> should be. To add games, use a **different** opening set (another seed, with `-Book data\book2.epd`) and pool the
+> independent sets. `ab.ps1` warns when `-Rounds` exceeds the set size.
 
-### 3.2 สคริปต์ `scripts/ab.ps1`
+### 3.2 The `scripts/ab.ps1` script
 
-build engine รุ่นใหม่/เก่าจาก git ref (เก็บไบนารีที่ `tools/engines/`) แข่งด้วย fastchess และพิมพ์ผลพร้อมบรรทัด `VERDICT` ตามกฎ
+It builds the new and old engines from git refs (binaries are kept in `tools/engines/`), plays them with fastchess, and
+prints the result with a `VERDICT` line according to the rule.
 
 ```powershell
-powershell -File scripts/ab.ps1                                    # โค้ดที่ยังไม่ commit เทียบกับ HEAD
-powershell -File scripts/ab.ps1 -New HEAD -Old c81e99b             # search รุ่นใหม่ เทียบรุ่นเก่า
-powershell -File scripts/ab.ps1 -Net nets/wyrd-vi.bin -OldNet nets/wyrd-v.bin   # net เทียบ net (engine ตัวเดียวกัน)
+powershell -File scripts/ab.ps1                                    # uncommitted code against HEAD
+powershell -File scripts/ab.ps1 -New HEAD -Old c81e99b             # a new search against an old one
+powershell -File scripts/ab.ps1 -Net nets/wyrd-vi.bin -OldNet nets/wyrd-v.bin   # net against net (same engine)
 ```
 
-| พารามิเตอร์ | ความหมาย |
+| Parameter | Meaning |
 |---|---|
-| `-Nodes` | node limit ต่อ move ของทั้งสองฝั่ง (ค่าเริ่มต้น 10,000) |
-| `-NewNodes` | node limit ของฝั่งใหม่เท่านั้น ใช้เทียบที่ "เวลาเท่ากัน" (ข้อ 7.2) |
-| `-Rounds` | 300 = 600 เกม (300 opening × 2 เกมสลับสี) |
-| `-Book` | opening book (ค่าเริ่มต้น `data\book.epd`) |
-| `-Concurrency`, `-Tag` | จำนวนเกมพร้อมกัน, ชื่อไฟล์ผล |
-| `-NewHash` | ขนาด TT (KiB) ของฝั่งใหม่เท่านั้น |
+| `-Nodes` | Node limit per move for both sides (default 10,000) |
+| `-NewNodes` | Node limit for the new side only; used to compare at "equal time" (section 7.2) |
+| `-Rounds` | 300 = 600 games (300 openings x 2 games with colours swapped) |
+| `-Book` | Opening book (default `data\book.epd`) |
+| `-Concurrency`, `-Tag` | Number of simultaneous games, and the name of the result files |
+| `-NewHash` | TT size (KiB) for the new side only |
 
-ผลบันทึกที่ `logs/ab-<ชื่อ>.txt`, `.pgn` และ `.meta.json` (ชื่อ net ที่แข่งกัน ให้ `monitor.py` อ่าน) ทั้งหมดอยู่ใน `.gitignore`
+Results are written to `logs/ab-<name>.txt`, `.pgn` and `.meta.json` (the names of the nets that played, read by
+`monitor.py`). All are in `.gitignore`.
 
-คำสั่ง fastchess ที่สคริปต์รัน (ถ้าต้องการรันเอง):
+The fastchess command the script runs (if you want to run it yourself):
 
 ```text
 fastchess -engine name=new cmd=<engine.exe> option.EvalFile=<net> option.Nodes=10000 nodes=10000
@@ -69,45 +80,52 @@ fastchess -engine name=new cmd=<engine.exe> option.EvalFile=<net> option.Nodes=1
   -draw movenumber=30 movecount=8 score=10 -resign movecount=4 score=800
 ```
 
-`-maxmoves 120` ตัดสินเสมอเมื่อครบ 120 ตา, `-draw` เสมอเมื่อคะแนนใกล้ 0 นานพอ, `-resign` แพ้เมื่อเสียเปรียบเกิน 800 cp 4 ตาติด
-เมื่อเทียบกับ material eval ให้ฝั่ง `old` ไม่ใส่ `option.EvalFile` (`-OldNet material`)
+`-maxmoves 120` adjudicates a draw after 120 moves, `-draw` adjudicates a draw when the score stays near 0 for long
+enough, and `-resign` adjudicates a loss when one side is down more than 800 cp for 4 moves in a row. To compare against
+the material eval, leave `option.EvalFile` off the `old` side (`-OldNet material`).
 
-### 3.3 ตรวจการอ่าน net ก่อนแข่ง
+### 3.3 Check that the net is read correctly before playing
 
 ```bash
 cargo run --release -p wyrdmate-engine --example validate -- <net.bin> <data.txt>
 ```
 
-ค่า correlation ประมาณ 0.83 หมายความว่า engine อ่าน net ตรงกับ trainer ถ้าต่ำผิดปกติ แสดงว่าโครงสร้างหรือการแมป feature ไม่ตรงกัน ให้แก้ก่อนแข่ง
+A correlation of about 0.83 means the engine reads the net the same way as the trainer. If it is unusually low, the
+structure or the feature mapping does not match; fix this before playing.
 
 ---
 
-## 4. เกณฑ์รับและข้อมูลที่ต้องบันทึก
+## 4. Acceptance rule and what to record
 
-net หรือ search รุ่นใหม่ถูกรับก็ต่อเมื่อครบทุกข้อ:
+A new net or search version is accepted only if all of the following hold:
 
-1. แข่งกับรุ่นปัจจุบันอย่างน้อยหลายร้อยเกม (ที่ผ่านมา 600 เกม ต่อระดับ node)
-2. ขอบล่างของ Elo มากกว่า 0
-3. มีบันทึกที่มาครบ: net ใน `nets/RECORDS.md`, search ในข้อ 7 ของเอกสารนี้
-4. เพิ่มแถวผลแข่งใน `docs/progress/data.json` และสร้างกราฟใหม่ (`powershell -File scripts/make-progress-svg.ps1`)
+1. It has played at least several hundred games against the current version (600 games per node level so far).
+2. The lower bound of the Elo is greater than 0.
+3. Its provenance is fully recorded: a net in `nets/RECORDS.md`, a search in section 7 of this document.
+4. A match row is added to `docs/progress/data.json` and the charts are regenerated
+   (`powershell -File scripts/make-progress-svg.ps1`).
 
-**net:** บันทึกใน `nets/RECORDS.md` (กฎเหล็กข้อ 1): git commit ของเครื่องมือและ rev ของ bullet, อาร์กิวเมนต์ของ `wyrdmate-trainer` ทั้งหมด,
-ข้อมูลเทรน (seed, nodes, จำนวนเกม, net ที่ใช้เล่น, จำนวนตำแหน่ง) และผลแข่ง (คู่แข่ง, จำนวนเกม, Elo ± error bar)
+**Net:** record in `nets/RECORDS.md` (hard rule 1): the git commit of the tools and the bullet revision, every argument of
+`wyrdmate-trainer`, the training data (seed, nodes, number of games, the net that played, number of positions) and the
+match result (opponent, number of games, Elo ± error bar).
 
-**data.json:** เพิ่มแถวใน `matches` ทุกครั้งที่แข่งเสร็จ (`net, vs, elo, err, games, accepted, finished, commit`) และเพิ่มชุดข้อมูลใน `loss` เมื่อการเทรนนั้นควรเก็บไว้
+**data.json:** add a row to `matches` after every match (`net, vs, elo, err, games, accepted, finished, commit`) and add a
+series to `loss` when the training run is worth keeping.
 
-เมื่อผลที่ระดับ node หนึ่งผ่านแต่อีกระดับไม่ผ่าน (เช่น `r7a`: ผ่านที่ 10k ไม่ผ่านที่ 50k) ให้เพิ่มเกมด้วย opening book ชุดอื่นก่อนตัดสิน
-และผู้ดูแลโครงการเป็นคนตัดสินรับหรือไม่รับ ผลที่ไม่ได้รับยังบันทึกไว้
+When a result passes at one node level but not at another (for example `r7a`: passes at 10k, fails at 50k), add games
+with a different opening book before deciding, and the project maintainer decides whether to accept. A result that is not
+accepted is still recorded.
 
 ---
 
-## 5. Ladder: ความแรงตาม node limit
+## 5. Ladder: strength by node limit
 
-round-robin 10 ระดับ node ของ engine ตัวเดียวกัน ระดับละ 300 เกมต่อคู่ รวม 13,500 เกม (ใช้เวลาราว 4 นาที) ตั้ง 1,600 node เป็น 0
-คำสั่ง: `fastchess -tournament roundrobin -rounds 150 -games 2 -repeat -concurrency 12` โดยแต่ละระดับเป็น engine หนึ่งตัว (`option.Nodes=N nodes=N`)
-ผลดิบ `logs/ladder-*.txt` (git-ignored) กราฟ: `docs/progress/ladder.svg`
+A round-robin of 10 node levels of the same engine, 300 games per pair, 13,500 games in total (about 4 minutes), with
+1,600 nodes set as 0. Command: `fastchess -tournament roundrobin -rounds 150 -games 2 -repeat -concurrency 12`, with each
+level as one engine (`option.Nodes=N nodes=N`). The raw results are `logs/ladder-*.txt` (git-ignored). Chart:
+`docs/progress/ladder.svg`.
 
-| `Nodes` | **s11 + wyrd-1-i** (2026-11-21) | ± | s11 + wyrd-1 | ± | s10 + wyrd-vi | ± | คะแนนรวม (s10) | s9 + wyrd-vi | s6 + wyrd-iv | s1 + wyrd-iv |
+| `Nodes` | **s11 + wyrd-1-i** (2026-11-21) | +- | s11 + wyrd-1 | +- | s10 + wyrd-vi | +- | Total score (s10) | s9 + wyrd-vi | s6 + wyrd-iv | s1 + wyrd-iv |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 51,200 | **+516** | 23 | +564 | 27 | +547 | 25 | 94.4% | +549 | +515 | +371 |
 | 25,600 | **+358** | 22 | +358 | 21 | +380 | 23 | 86.7% | +373 | +325 | +270 |
@@ -115,37 +133,55 @@ round-robin 10 ระดับ node ของ engine ตัวเดียวก
 | 6,400 | **+147** | 17 | +179 | 18 | +175 | 18 | 66.7% | +204 | +159 | +89 |
 | 3,200 | **+91** | 17 | +97 | 17 | +105 | 17 | 57.2% | +123 | +58 | +21 |
 | 1,600 | **0** | 16 | 0 | 16 | 0 | 17 | 42.2% | 0 | 0 | 0 |
-| 800 | **−81** | 18 | −77 | 18 | −70 | 17 | 32.8% | −47 | −89 | −88 |
-| 400 | **−171** | 19 | −144 | 20 | −114 | 19 | 27.5% | −161 | −189 | −179 |
-| 200 | **−296** | 25 | −273 | 23 | −338 | 29 | 9.4% | −234 | −282 | −269 |
-| 100 | **−512** | 32 | −532 | 41 | −490 | 41 | 4.2% | (−845) | −878 | −642 |
+| 800 | **-81** | 18 | -77 | 18 | -70 | 17 | 32.8% | -47 | -89 | -88 |
+| 400 | **-171** | 19 | -144 | 20 | -114 | 19 | 27.5% | -161 | -189 | -179 |
+| 200 | **-296** | 25 | -273 | 23 | -338 | 29 | 9.4% | -234 | -282 | -269 |
+| 100 | **-512** | 32 | -532 | 41 | -490 | 41 | 4.2% | (-845) | -878 | -642 |
 
-คอลัมน์ s11 + wyrd-1-i วัดวันที่ 2026-11-21 (engine commit `64ba14a` ตัวเดียวกับคอลัมน์ถัดไป เปลี่ยนเฉพาะ net, `logs/ladder-w1i.txt` 13,500 เกม ใช้เวลา 4 นาที 40 วินาที, สคริปต์ `logs/run-ladder-w1i.ps1`) fastchess รายงาน 1,600 node = −32.9 จึงบวก 32.9 ทุกแถว **ค่าต่างจากคอลัมน์ wyrd-1 ที่ระดับสูง (เช่น 12,800 node +221 เทียบ +293) ไม่ได้แปลว่า wyrd-1-i แย่ลง** เพราะทุกคอลัมน์เป็นค่าสัมพัทธ์เทียบ 1,600 node ของ net ตัวเอง และ 1,600 node ของ net ที่แรงกว่าก็แรงขึ้นตาม ข้ามคอลัมน์เทียบตรง ๆ ไม่ได้ (ดูข้อควรระวังด้านล่าง)
-คอลัมน์ s11 + wyrd-1 วัดวันที่ 2026-11-21 (commit `64ba14a`, `logs/ladder-w1.txt` 13,500 เกม ใช้เวลา 4 นาที 31 วินาที, สคริปต์ `logs/run-ladder-w1.ps1`) fastchess รายงาน 1,600 node = −52.5 จึงบวก 52.5 ทุกแถว ผลต่างจาก s10 + wyrd-vi อยู่ในช่วง ± เกือบทุกแถว (ยกเว้น 400 และ 200 node ที่ต่างราว 30–65 ซึ่งเป็นระดับที่ ± กว้างและเคยผิดปกติอยู่แล้ว) จึงสรุปไม่ได้ว่า ladder เปลี่ยน
-คอลัมน์ s10 วัดซ้ำทั้งตารางหลังเพิ่ม SEE (`logs/ladder-s10.txt` 13,500 เกม ใช้เวลา 5.2 นาที) ค่าที่ fastchess รายงานเทียบ 1,600 node = −54.5 จึงบวก 54.5 ทุกแถวเพื่อให้ 1,600 = 0
-คอลัมน์ s9 คือผลวัดเดิม เก็บไว้เทียบ (s9 กับ s10 คนละ search ตัวเลขข้ามคอลัมน์เทียบตรง ๆ ไม่ได้)
+The s11 + wyrd-1-i column was measured on 2026-11-21 (engine commit `64ba14a`, the same as the next column; only the net
+changed; `logs/ladder-w1i.txt`, 13,500 games, 4 minutes 40 seconds; script `logs/run-ladder-w1i.ps1`). fastchess reports
+1,600 nodes = -32.9, so 32.9 is added to every row. **The differences from the wyrd-1 column at the high levels (for
+example 12,800 nodes +221 against +293) do not mean wyrd-1-i got worse**, because every column is relative to that net's
+own 1,600 nodes, and the 1,600 nodes of a stronger net are stronger too; columns cannot be compared directly (see the
+cautions below).
+The s11 + wyrd-1 column was measured on 2026-11-21 (commit `64ba14a`, `logs/ladder-w1.txt`, 13,500 games, 4 minutes 31
+seconds, script `logs/run-ladder-w1.ps1`). fastchess reports 1,600 nodes = -52.5, so 52.5 is added to every row. The
+differences from s10 + wyrd-vi are within the ± in almost every row (except 400 and 200 nodes, which differ by about 30
+to 65; those levels have wide +- and were already unusual), so no change in the ladder can be concluded.
+The s10 column re-measured the whole table after SEE was added (`logs/ladder-s10.txt`, 13,500 games, 5.2 minutes).
+fastchess reported 1,600 nodes = -54.5, so 54.5 is added to every row so that 1,600 = 0.
+The s9 column is the original measurement, kept for comparison (s9 and s10 are different searches, so numbers cannot be
+compared directly across columns).
 
-**ข้อควรระวังในการอ่าน:**
+**Cautions when reading:**
 
-- Elo เป็น **ค่าสัมพัทธ์ภายในกลุ่มเดียวกัน** (1,600 node ของรุ่นนั้น = 0) ไม่ใช่ Elo สัมบูรณ์ **ข้ามคอลัมน์เทียบความแรงตรง ๆ ไม่ได้**
-  (เช่น ตัวเลขต่อ node ที่สูงขึ้นไม่ได้แปลว่า 1,600 node ของ s9 แรงกว่า s6)
-- ระดับต่ำ ๆ (100–200 node) คะแนนต่ำมาก (4–9%) ค่า ± ไม่น่าเชื่อถือ ใน s9 100 node ติดพื้นถึง −845
-- ช่วง 6,400 → 12,800 node ที่เคยต่างกันเพียง ~33 Elo ใน s9 หายไปใน s10 (ต่างกัน 108) ส่วนช่วง 200 → 400 node ต่างกันถึง 224 ผิดปกติ ยังไม่ทราบสาเหตุ ระดับ node ต่ำเสียเปรียบจาก SEE ที่ตัด capture ตอน search ยังตื้นมาก (สมมติฐาน ไม่ได้ทดสอบ)
-- วัดที่ node ต่อ move คงที่ ไม่ใช่เวลา ความเร็วต่อ node บนบอร์ดจะต่างจากพีซี
+- Elo is **relative within one group** (that version's 1,600 nodes = 0), not an absolute Elo. **Columns cannot be compared
+  for strength directly** (for example, a higher number per node does not mean the 1,600 nodes of s9 are stronger than
+  those of s6).
+- At low levels (100 to 200 nodes) the score is very low (4 to 9%) and the +- is unreliable. In s9, 100 nodes hit the
+  floor at -845.
+- The gap between 6,400 and 12,800 nodes, which was only about 33 Elo in s9, disappeared in s10 (a gap of 108), while the
+  gap between 200 and 400 nodes is as large as 224, which is unusual and not understood. Low node levels are possibly
+  hurt by SEE pruning captures while the search is still very shallow (a hypothesis; not tested).
+- Measured at a fixed number of nodes per move, not time. Nodes per second on a board will differ from a PC.
 
 ---
 
-## 6. เทียบ Stockfish (ไม้บรรทัดภายนอก)
+## 6. Comparison with Stockfish (an external ruler)
 
-ใช้ Stockfish **เพื่อวัดเท่านั้น** ไม่ใช้เทรนหรือติดป้ายข้อมูล (net เรียนจาก self-play ของเราเอง)
+Stockfish is used **only to measure**, not to train or to label data (the net learns from our own self-play).
 
-> **สถานะ:** วัดซ้ำวันที่ 2026-11-21 ด้วย `wyrd-1` + **search s11** (ข้อ 6.1 ด้านล่าง) ส่วนตารางและข้อความตั้งแต่ "วิธีวัด" ลงไปเป็นผลเดิมของ `wyrd-iv` + s6 เก็บไว้เทียบ
+> **Status:** re-measured on 2026-11-21 with `wyrd-1` and **search s11** (section 6.1 below). The table and text from
+> "How it was measured" onward (section 6.2) are the earlier results for `wyrd-iv` and s6, kept for comparison.
 
-### 6.1 ผลล่าสุด: wyrd-1 + s11 (2026-11-21)
+### 6.1 Latest result: wyrd-1 + s11 (2026-11-21)
 
-วิธีเดียวกับด้านล่าง ต่างกันที่ engine (commit `64ba14a`, `EvalFile=nets/wyrd-1.bin`) และ **ไม่ใช่คำสั่งเดิม** สคริปต์ `logs/run-sf-w1.ps1` เขียนใหม่จากคำอธิบายด้านล่าง ค่าที่เดา: `-concurrency 12`, opening `data/book.epd`, `-rounds 40 -games 2` ผลดิบ `logs/sf-gauntlet-w1.txt` (5,040 เกม) ใช้ Stockfish ตัวเดิม (sf_19 `universal`)
+The same method as below, differing in the engine (commit `64ba14a`, `EvalFile=nets/wyrd-1.bin`), and **not the original
+command**: the script `logs/run-sf-w1.ps1` was rewritten from the description below. Guessed values: `-concurrency 12`,
+opening `data/book.epd`, `-rounds 40 -games 2`. Raw results `logs/sf-gauntlet-w1.txt` (5,040 games), with the same
+Stockfish as before (sf_19 `universal`).
 
-| ผู้เล่น | Elo ในกลุ่ม | ± | คะแนน | เกม |
+| Player | Elo in the group | +- | Score | Games |
 |---|---:|---:|---:|---:|
 | sf2300 | +245 | 28 | 80.3% | 1,040 |
 | w51200 | +237 | 39 | 79.7% | 480 |
@@ -155,409 +191,518 @@ round-robin 10 ระดับ node ของ engine ตัวเดียวก
 | w6400 | +63 | 36 | 59.0% | 480 |
 | sf1900 | +61 | 23 | 58.8% | 1,040 |
 | w3200 | +6 | 34 | 50.8% | 480 |
-| sf1700 | −51 | 24 | 42.6% | 1,040 |
-| w1600 | −59 | 37 | 41.6% | 480 |
-| w800 | −115 | 36 | 34.1% | 480 |
-| w400 | −171 | 38 | 27.2% | 480 |
-| sf1500 | −186 | 26 | 25.5% | 1,040 |
-| sf1320 | −384 | 37 | 9.9% | 1,040 |
+| sf1700 | -51 | 24 | 42.6% | 1,040 |
+| w1600 | -59 | 37 | 41.6% | 480 |
+| w800 | -115 | 36 | 34.1% | 480 |
+| w400 | -171 | 38 | 27.2% | 480 |
+| sf1500 | -186 | 26 | 25.5% | 1,040 |
+| sf1320 | -384 | 37 | 9.9% | 1,040 |
 
-เทียบ `UCI_Elo` (วิธีเดิม: ประมาณเส้นตรงระหว่างคะแนนของ sf สองระดับที่ใกล้ที่สุด): 51,200 ≈ 2290 · 25,600 ≈ 2180 · 12,800 ≈ 2070 · 6,400 ≈ 1900 · 3,200 ≈ 1800 · 1,600 ≈ 1690 · 800 ≈ 1600 · 400 ≈ 1520 (s6 เดิม: 1530 ที่ 51,200)
+Equivalent `UCI_Elo` (the original method: a straight-line estimate between the scores of the two nearest sf levels):
+51,200 about 2290, 25,600 about 2180, 12,800 about 2070, 6,400 about 1900, 3,200 about 1800, 1,600 about 1690, 800 about
+1600, 400 about 1520 (the old s6 figure was 1530 at 51,200).
 
-**ข้อจำกัด (ต้องระบุเมื่ออ้างอิง):**
+**Limits (state these when citing the figures):**
 
-- กระโดดขึ้นมากเมื่อเทียบ s6 (51,200 node จาก ~1530 เป็น ~2290) แต่ **เปรียบเทียบตรงไม่ได้**: เปลี่ยนทั้ง net (wyrd-iv → wyrd-1), search (s6 → s11) และอาจรวมวิธีรันที่เดาไว้ข้างต้น ตัวเลขนี้จึงบอกไม่ได้ว่าความแรงเพิ่มเท่าไรเพราะอะไร
-- มาตราของ sf ก็กว้างกว่าเดิม (sf1320 ถึง sf2300 ห่างราว 630 ที่นี่ เดิมราว 550) ทั้งที่ใช้ Stockfish และ time control เดียวกัน อาจมาจาก concurrency หรือโหลดเครื่องต่างจากเดิม
-- ระดับ 51,200 node ที่คะแนน 79.7% ใกล้เพดานของ `sf2300` (ระดับสูงสุดที่ตั้ง) ค่า ~2290 จึงเป็นขอบล่างคร่าว ๆ ถ้าจะวัดต่อต้องเพิ่ม `UCI_Elo` สูงกว่า 2300 (ยังไม่ได้ทำ)
-- error ของ `UCI_Elo` ที่แปลงแล้วราว ±80–100 เหมือนเดิม และเป็นค่าประมาณ ไม่ใช่ Elo มาตรฐาน (CCRL/FIDE) 80 เกมต่อคู่ไม่ได้ทำซ้ำ
+- A big jump from s6 (51,200 nodes from about 1530 to about 2290), but **it cannot be compared directly**: the net
+  (wyrd-iv to wyrd-1), the search (s6 to s11) and possibly the run method guessed above all changed. The figure therefore
+  cannot say how much the strength increased or why.
+- The sf scale is also wider than before (sf1320 to sf2300 is about 630 apart here, about 550 before), although the same
+  Stockfish and time control were used. This may come from a different concurrency or machine load.
+- The 51,200-node level, at a score of 79.7%, is close to the ceiling of `sf2300` (the highest level set), so about 2290
+  is a rough lower bound. To measure further, `UCI_Elo` above 2300 must be added (not done yet).
+- The error of the converted `UCI_Elo` is about ±80 to 100 as before, and it is an estimate, not a standard Elo
+  (CCRL/FIDE). The 80 games per pair were not repeated.
 
-### 6.2 ผลเดิม: wyrd-iv + s6
+### 6.2 Earlier result: wyrd-iv + s6
 
-**วิธีวัด:** gauntlet ใน fastchess: Stockfish sf_19 6 ตัว (`UCI_LimitStrength=true`, `UCI_Elo` = 1320, 1500, 1700, 1900, 2100, 2300, `Threads=1`, `Hash=16`,
-time control `5+0.05`) เจอ Wyrdmate 8 ระดับ (400 ถึง 51,200 node ที่จำกัดด้วย `nodes`) 80 เกมต่อคู่ รวม 5,040 เกม ใช้เวลา 56 นาที (ผลดิบ `logs/sf-gauntlet-s6.txt`)
-Stockfish: `stockfish-windows-x86-64-universal.zip`, SHA256 `3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7`
+**How it was measured:** a gauntlet in fastchess: six Stockfish sf_19 players (`UCI_LimitStrength=true`, `UCI_Elo` = 1320,
+1500, 1700, 1900, 2100, 2300, `Threads=1`, `Hash=16`, time control `5+0.05`) against 8 Wyrdmate levels (400 to 51,200 nodes
+limited by `nodes`), 80 games per pair, 5,040 games in total, taking 56 minutes (raw results `logs/sf-gauntlet-s6.txt`).
+Stockfish: `stockfish-windows-x86-64-universal.zip`, SHA256 `3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7`.
 
-| ผู้เล่น | Elo ในกลุ่ม | ± | คะแนน | เกม |
+| Player | Elo in the group | +- | Score | Games |
 |---|---:|---:|---:|---:|
 | sf2300 | +358 | 33 | 88.7% | 1,040 |
 | sf2100 | +260 | 29 | 81.7% | 1,040 |
 | sf1900 | +180 | 26 | 73.8% | 1,040 |
 | sf1700 | +118 | 25 | 66.3% | 1,040 |
-| w51200 | −14 | 34 | 47.9% | 480 |
-| w25600 | −26 | 36 | 46.2% | 480 |
-| sf1500 | −39 | 24 | 44.4% | 1,040 |
-| w12800 | −52 | 35 | 42.6% | 480 |
-| w6400 | −154 | 39 | 29.2% | 480 |
-| sf1320 | −188 | 28 | 25.3% | 1,040 |
-| w3200 | −198 | 41 | 24.3% | 480 |
-| w1600 | −289 | 44 | 15.9% | 480 |
-| w800 | −316 | 49 | 14.0% | 480 |
-| w400 | −483 | 75 | 5.8% | 480 |
+| w51200 | -14 | 34 | 47.9% | 480 |
+| w25600 | -26 | 36 | 46.2% | 480 |
+| sf1500 | -39 | 24 | 44.4% | 1,040 |
+| w12800 | -52 | 35 | 42.6% | 480 |
+| w6400 | -154 | 39 | 29.2% | 480 |
+| sf1320 | -188 | 28 | 25.3% | 1,040 |
+| w3200 | -198 | 41 | 24.3% | 480 |
+| w1600 | -289 | 44 | 15.9% | 480 |
+| w800 | -316 | 49 | 14.0% | 480 |
+| w400 | -483 | 75 | 5.8% | 480 |
 
-**แปลงเป็นมาตราของ Stockfish** (ประมาณเส้นตรงระหว่าง `UCI_Elo` ที่ใกล้ที่สุดสองค่า ไม่ใช่ผลที่ fastchess คำนวณ เทียบกับ s1 จากการวัดรอบแรก):
+**Converted to the Stockfish scale** (a straight-line estimate between the two nearest `UCI_Elo` values; not computed by
+fastchess; compared with s1 from the first measurement):
 
-| `Nodes` | คะแนน s1 | คะแนน s6 | `UCI_Elo` เทียบเท่า s1 | `UCI_Elo` เทียบเท่า s6 |
+| `Nodes` | Score s1 | Score s6 | Equivalent `UCI_Elo` s1 | Equivalent `UCI_Elo` s6 |
 |---:|---:|---:|---|---|
 | 51,200 | 39.3% | 47.9% | ~1415 | ~1530 |
 | 25,600 | 36.5% | 46.2% | ~1395 | ~1515 |
-| 12,800 | 26.2% | 42.6% | ต่ำกว่า 1320 เล็กน้อย | ~1485 |
-| 6,400 | 25.5% | 29.2% | ต่ำกว่า 1320 | ~1360 |
-| 3,200 | 19.5% | 24.3% | ต่ำกว่า 1320 | ~1310 |
-| 1,600 ลงไป | ≤ 19.5% | ≤ 15.9% | ต่ำกว่า 1320 | ต่ำกว่า 1320 |
+| 12,800 | 26.2% | 42.6% | slightly below 1320 | ~1485 |
+| 6,400 | 25.5% | 29.2% | below 1320 | ~1360 |
+| 3,200 | 19.5% | 24.3% | below 1320 | ~1310 |
+| 1,600 and below | <= 19.5% | <= 15.9% | below 1320 | below 1320 |
 
-**ข้อจำกัดของตัวเลขนี้ (ต้องระบุเมื่ออ้างอิง):**
+**Limits of this figure (state these when citing it):**
 
-- error รวมของ `UCI_Elo` ที่แปลงแล้วราว ±80–100 และเป็นค่าประมาณ ไม่ใช่ Elo มาตรฐาน (CCRL/FIDE)
-- `UCI_Elo` ปรับเทียบที่ time control ยาวกว่านี้มาก และเป็นการ "ทำให้อ่อนลงโดยตั้งใจ" ไม่ใช่ engine ที่อ่อนจริง มาตราจึงถูกบีบ (ตั้งห่าง 200 แต่วัดได้ราว 62–157)
-  ช่วง 1320→1500 ที่ใช้แปลงใกล้ค่าที่ตั้ง ยิ่งไกลจากช่วงนี้ยิ่งไม่แม่น
-- ขั้นต่ำสุดของ `UCI_Elo` คือ 1320 ระดับต่ำกว่านั้นของเราอ่านค่าเฉพาะไม่ได้
-- สรุป (ที่ s6): 51,200 node เล่นระดับผู้เล่นสมัครเล่นตามมาตรานี้ ราว Stockfish 1500–1550 และการเพิ่ม node เกิน 12,800 ยังเพิ่มความแรงต่อเนื่อง เพดานจริงอยู่สูงกว่า 51,200 (ยังไม่ได้วัดที่ node สูงกว่านี้)
+- The combined error of the converted `UCI_Elo` is about ±80 to 100, and it is an estimate, not a standard Elo
+  (CCRL/FIDE).
+- `UCI_Elo` was calibrated at a much longer time control than this, and it "deliberately weakens" a strong engine; it is
+  not a truly weak engine. The scale is therefore compressed (set 200 apart but measured about 62 to 157 apart). The
+  1320 to 1500 range used for the conversion is close to the set values; the further from this range, the less accurate.
+- The minimum `UCI_Elo` is 1320, so our levels below that cannot be read.
+- Summary (at s6): 51,200 nodes plays at an amateur level on this scale, about Stockfish 1500 to 1550, and raising nodes
+  beyond 12,800 still increases strength steadily. The true ceiling is above 51,200 (not measured at higher nodes).
 
 ---
 
-## 7. ผล A/B ของ search
+## 7. Search A/B results
 
-search ใช้เกณฑ์เดียวกับ net: แข่งที่ node เท่ากัน 600 เกมต่อระดับกับรุ่นก่อน (`wyrd-iv` ทั้งสองฝั่ง ยกเว้นข้อ 7.2 ใช้ `wyrd-vi`) ขอบล่างของ Elo ต้องมากกว่า 0
-หลังเปลี่ยน search ตาราง ladder ต้องวัดซ้ำ (ทำแล้วกับ s10) ส่วน Stockfish ยังเป็นของ s6
+Search uses the same rule as nets: matches at equal nodes, 600 games per level, against the previous version (`wyrd-iv`
+on both sides, except section 7.2, which uses `wyrd-vi`). The lower bound of the Elo must be greater than 0. After a
+search change the ladder table has to be re-measured (done for s10); the Stockfish measurement was redone with s11.
 
-### 7.1 ผลรายรุ่น
+### 7.1 Results by version
 
-| รุ่น | เปลี่ยนอะไร | 1,000 node | 10,000 node | 50,000 node | commit |
+| Version | What changed | 1,000 nodes | 10,000 nodes | 50,000 nodes | commit |
 |---|---|---:|---:|---:|---|
-| s2 | repetition detection | ไม่ได้วัด | +44 ± 11 | ไม่ได้วัด | `01614c8` |
-| s3 | killer + history + move ดีสุดที่ราก | +16 ± 24 (ไม่ผ่าน) | +79 ± 25 | +92 ± 24 | `90bbf94` |
-| s4 | null-move pruning | 0 ± 2 | +20 ± 19 (ขอบล่าง +0.5) | +44 ± 23 | `90bbf94` |
+| s2 | repetition detection | not measured | +44 ± 11 | not measured | `01614c8` |
+| s3 | killers + history + best move at the root | +16 ± 24 (fails) | +79 ± 25 | +92 ± 24 | `90bbf94` |
+| s4 | null-move pruning | 0 ± 2 | +20 ± 19 (lower bound +0.5) | +44 ± 23 | `90bbf94` |
 | s5 | late move reductions | +2 ± 3 | +28 ± 13 | +23 ± 14 | `c6b7b3c` |
-| s6 | transposition table 64 KB | −1 ± 11 | +52 ± 14 | +125 ± 15 | `cb5e326` |
-| s7 | futility pruning | ไม่ได้วัด | +25 ± 24 (ขอบล่าง +1.2) | +37 ± 21 | `494ac2c` |
-| s8 | delta pruning | ไม่ได้วัด | +33 ± 24 | +31 ± 23 | `fcc7693` |
-| s9 | check extension | ไม่ได้วัด | +53 ± 24 | +31 ± 25 | `ae72468` |
-| s10 | SEE (ใช้ `wyrd-vi` ดูข้อ 7.5) | ไม่ได้วัด | +97 ± 24 | +65 ± 24 | `587bb98` |
-| s11 | reverse futility pruning (ใช้ `wyrd-vii` ดูข้อ 7.6 ที่ node เท่ากัน 50k ไม่ผ่าน ผ่านที่เวลาเท่ากัน) | ไม่ได้วัด | +40 ± 23 | +19 ± 23 | `2a02863` |
+| s6 | 64 KB transposition table | -1 ± 11 | +52 ± 14 | +125 ± 15 | `cb5e326` |
+| s7 | futility pruning | not measured | +25 ± 24 (lower bound +1.2) | +37 ± 21 | `494ac2c` |
+| s8 | delta pruning | not measured | +33 ± 24 | +31 ± 23 | `fcc7693` |
+| s9 | check extension | not measured | +53 ± 24 | +31 ± 25 | `ae72468` |
+| s10 | SEE (uses `wyrd-vi`, see section 7.5) | not measured | +97 ± 24 | +65 ± 24 | `587bb98` |
+| s11 | reverse futility pruning (uses `wyrd-vii`, see section 7.6; fails at 50k at equal nodes, passes at equal time) | not measured | +40 ± 23 | +19 ± 23 | `2a02863` |
 
-จำนวนเกมต่อระดับ: 600 ยกเว้น s5 กับ s6 (ที่ 10k/50k) ที่ใช้ 2,000 เกม เพราะชุด 600 เกมแรกของ s5 ผลแกว่งและเฉียดเกณฑ์ (+15 ± 24 ที่ 10k ไม่ผ่าน)
-ที่ 1,000 node ผลใกล้ศูนย์ตั้งแต่ s4 (node ต่ำแทบไม่ถึง depth ที่เทคนิคใหม่ใช้)
+Games per level: 600, except s5 and s6 (at 10k/50k), which used 2,000 games because the first 600-game set for s5
+swung and was close to the threshold (+15 ± 24 at 10k, which fails). At 1,000 nodes the result is near zero from s4
+onward (a low node count barely reaches the depth the new technique works at).
 
-**หมายเหตุรายรุ่น:**
+**Notes by version:**
 
-- **s2:** ก่อนแก้ engine ไม่รู้จักการเดินซ้ำเลย (`cozy-chess` ไม่ตรวจให้) จึงเดินวนซ้ำตอนได้เปรียบและ fastchess ตัดสินเสมอซ้ำสามครั้งให้ ผลต่างมาจากการเลี่ยงเสมอที่ไม่จำเป็นเป็นหลัก
-  ตรวจเฉพาะ "เคยเกิดมาหนึ่งครั้ง" ยังไม่ตรวจเสมอเพราะหมากไม่พอ `datagen` ไม่ส่งประวัติเกม และเว็บเดโมส่งแค่ FEN จึงเห็น repetition เฉพาะภายใน search
-- **s3:** แก้เฉพาะการจัดลำดับ move ดีสุดที่รากได้ +15 ± 20 (ไม่ผ่านเมื่อวัดเดี่ยว ๆ) จึงรับพร้อม killer/history เป็นชุดเดียว
-  หลังเปลี่ยนเป็น `sort_by_cached_key` ความเร็วเท่า s2 (ก่อนหน้านั้นช้ากว่า ~23%) หน่วยความจำเพิ่ม 16 KB (history) + killer
-- **s4:** ลอง R=3 เมื่อ depth ≥ 6 แล้วผลเท่า R=2 จึงคง R=2 ผลที่ 10k เป็นหลักฐานอ่อน ที่ 50k แข็งแรงกว่า
-- **s5:** ลองสองค่าพารามิเตอร์ (v0: index ≥ 3 ได้ +13 ± 13 ที่ 10k, v1 ที่ใช้จริงได้ดีกว่า) การเลือกค่าจากข้อมูลชุดเดียวกับที่ตัดสินเสี่ยงให้ผลดูดีเกินจริงเล็กน้อย
-- **s6:** ขนาดตาราง (เทียบ 64 KB ที่ 50k, 600 เกมต่อขนาด): 16 KB −22 ± 21, 256 KB +8 ± 14, 4 MB +6 ± 14 แปลว่า 64 KB ได้ผลเกือบเต็ม
-  ข้อจำกัด: ตารางสร้างใหม่ทุก `go` (ไม่ข้ามตา), ผลเสมอจากการเดินซ้ำขึ้นกับเส้นทางแต่ถูกเก็บในตาราง (ยังไม่ได้วัดผลกระทบ), key ตรวจ 16 บิตทำให้ชนกันได้นาน ๆ ครั้ง
-- **s7, s8:** margin (150 ต่อ ply, 200) ลองครั้งเดียว ไม่ได้ปรับ
-- **s9:** ยังไม่ขยายที่ move ระดับราก และยังไม่ได้ปรับเพดาน ply
+- **s2:** before the fix the engine did not recognise repeated moves at all (`cozy-chess` does not check this), so it
+  shuffled back and forth when ahead and fastchess adjudicated a threefold-repetition draw. The difference comes mainly
+  from avoiding unnecessary draws. It only checks "has occurred once"; it does not detect draws by insufficient
+  material. `datagen` does not pass the game history and the web demo passes only a FEN, so repetition is seen only
+  inside the search.
+- **s3:** ordering the best move at the root alone gave +15 ± 20 (fails on its own), so it was accepted together with
+  killers/history as one package. After switching to `sort_by_cached_key` the speed equals s2 (it was about 23% slower
+  before). Memory grew by 16 KB (history) plus killers.
+- **s4:** R=3 at depth >= 6 was tried and gave the same result as R=2, so R=2 stays. The result at 10k is weak evidence;
+  at 50k it is stronger.
+- **s5:** two parameter settings were tried (v0: index >= 3 gave +13 ± 13 at 10k; v1, the one used, did better).
+  Choosing the value from the same data that decides acceptance makes the result look slightly better than it is.
+- **s6:** table size (against 64 KB at 50k, 600 games per size): 16 KB -22 ± 21, 256 KB +8 ± 14, 4 MB +6 ± 14, so
+  64 KB gets nearly the full effect. Limits: the table is rebuilt at every `go` (not kept across moves); draw scores from
+  repetition depend on the path but are stored in the table (effect not measured); the 16-bit key check allows an
+  occasional collision.
+- **s7, s8:** the margins (150 per ply, 200) were tried once and not tuned.
+- **s9:** not extended at root moves, and the ply cap has not been tuned.
 
-**ความเร็วต่อ node** (`go` ที่ 3,000,000 node จาก 4 ตำแหน่ง เริ่มต้น/เปิด/กลางเกม/ปลายเกม จับเวลาทั้งโปรเซสบน Windows จึงมีสัญญาณรบกวน):
-s5 ช้ากว่า s4 ~13% · s6 ไม่ต่างจาก s5 · s7 ช้ากว่า s6 ~12% · s8 ช้ากว่า s7 ~12% (ส่วนต่างมาจากตำแหน่งกลางเกมตำแหน่งเดียวเป็นหลัก น่าจะเป็นผลของการนับ node:
-node ใน quiescence ราคาถูกถูกตัดออก node ที่เหลือแพงขึ้นโดยเฉลี่ย) · s9 ไม่ต่างจาก s8
+**Speed per node** (`go` at 3,000,000 nodes on 4 positions: start, opening, middlegame, endgame; timed for the whole
+process on Windows, so there is noise): s5 about 13% slower than s4; s6 no different from s5; s7 about 12% slower than
+s6; s8 about 12% slower than s7 (the difference comes mostly from one middlegame position, probably an effect of node
+counting: cheap quiescence nodes are pruned, so the remaining nodes are more expensive on average); s9 no different from
+s8.
 
-### 7.2 s9 เทียบ s6 ที่เวลาเท่ากัน (`wyrd-vi` ทั้งสองฝั่ง)
+### 7.2 s9 against s6 at equal time (`wyrd-vi` on both sides)
 
-engine ยังไม่มีระบบจับเวลา จึงทำ "เวลาเท่ากัน" โดยประมาณ: วัดเวลาต่อ move จริงจากเกม (ความละเอียด 1 ms อ่านจากคอมเมนต์ใน `.pgn` รัน 6 เกมพร้อมกันจึงมีสัญญาณรบกวน)
-แล้วให้ s9 ใช้ node น้อยลงตามสัดส่วน คำสั่ง: `scripts/ab.ps1 -New HEAD -Old f1c9b7c -Net nets/wyrd-vi.bin -OldNet nets/wyrd-vi.bin -Nodes N -NewNodes M -Concurrency 6`
-(s6 = commit `f1c9b7c`, s9 = `6418d6c`)
+The engine has no time management, so "equal time" is approximated: measure the real time per move from the games
+(1 ms resolution, read from comments in the `.pgn`, 6 games running at once so there is noise), then give s9 fewer nodes
+in proportion. Command: `scripts/ab.ps1 -New HEAD -Old f1c9b7c -Net nets/wyrd-vi.bin -OldNet nets/wyrd-vi.bin -Nodes N
+-NewNodes M -Concurrency 6` (s6 = commit `f1c9b7c`, s9 = `6418d6c`).
 
-| การตั้งค่า | เกม | Elo ของ s9 | เวลาต่อ move s9 / s6 | ผลตามกฎ |
+| Setting | Games | Elo of s9 | Time per move s9 / s6 | Result under the rule |
 |---|---:|---:|---:|---|
-| node เท่ากัน 50,000 | 600 | +151 ± 27 | 1.29 (14.3 / 11.1 ms) | ผ่าน |
-| เวลาเท่ากัน: s9 38,850 node, s6 50,000 | 600 | **+92 ± 24** | 0.96 (10.7 / 11.2 ms) | ผ่าน (ขอบล่าง +68) |
-| เวลาเท่ากัน: s9 7,770 node, s6 10,000 | 600 | **+74 ± 26** | 0.90 (1.7 / 1.9 ms) | ผ่าน (ขอบล่าง +50) |
+| Equal nodes, 50,000 | 600 | +151 ± 27 | 1.29 (14.3 / 11.1 ms) | pass |
+| Equal time: s9 38,850 nodes, s6 50,000 | 600 | **+92 ± 24** | 0.96 (10.7 / 11.2 ms) | pass (lower bound +68) |
+| Equal time: s9 7,770 nodes, s6 10,000 | 600 | **+74 ± 26** | 0.90 (1.7 / 1.9 ms) | pass (lower bound +50) |
 
-- ที่ node เท่ากัน s9 ช้ากว่า s6 ต่อ move ~29% แต่ที่เวลาเท่ากัน s9 ยังชนะชัดเจน แปลว่ากำไรของ s7–s9 รวมกันมากกว่าต้นทุนความเร็ว
-  ผลนี้ครอบคลุมทั้งสามเทคนิครวมกัน ไม่ได้แยกว่าตัวไหนคุ้ม
-- ข้อจำกัด: ตัวคูณ node วัดที่ 50,000 แล้วใช้ซ้ำที่ 10,000 (เวลา 1 ms หยาบที่ระดับนี้) และเป็นเวลาบนพีซี ไม่ใช่บน ESP32
+- At equal nodes s9 is about 29% slower per move than s6, but at equal time s9 still wins clearly, which means the gain of
+  s7 to s9 together exceeds their speed cost. This covers the three techniques together; it does not separate which one
+  is worth it.
+- Limits: the node multiplier was measured at 50,000 and reused at 10,000 (1 ms timing is coarse at that level), and the
+  time is on a PC, not on an ESP32.
 
-### 7.3 PVS: ลองแล้วไม่รับ
+### 7.3 PVS: tried, not accepted
 
-ลอง 2 ครั้ง ไม่ผ่านทั้งคู่: ก่อนมี TT (เทียบ s3) 1,000 node −27 ± 23, 10,000 node −3 ± 22, 50,000 node +34 ± 22 · หลังมี TT (เทียบ s6) −36 ± 23, −10 ± 22, −1 ± 25
-สมมติฐานว่า "TT ทำให้ move แรกถูกบ่อยขึ้น PVS จึงได้ผล" ไม่ได้รับการยืนยัน วัดคร่าว ๆ ด้วย 3 ตำแหน่ง (ตัวนับชั่วคราว ไม่ได้เก็บในโค้ด): สัดส่วน node ที่ cutoff ด้วย move แรก
-53–74% ที่ 1,000–10,000 node และ 57–98% ที่ 50,000 node ขณะที่ PVS มักได้ผลเมื่อสูงราว 85–95% เป็นเบาะแสจากตัวอย่างเล็กมาก ไม่ใช่ข้อพิสูจน์
-จะกลับมาพิจารณาถ้า move ordering ดีขึ้นอีก (เช่น TT ข้ามตา หรือ SEE)
+Tried twice, failing both times: before the TT (against s3) at 1,000 nodes -27 ± 23, at 10,000 -3 ± 22, at 50,000
++34 ± 22; after the TT (against s6) -36 ± 23, -10 ± 22, -1 ± 25. The hypothesis "the TT makes the first move right more
+often, so PVS pays off" was not confirmed. A rough measurement on 3 positions (temporary counters, not kept in the code):
+the share of nodes that cut off on the first move is 53 to 74% at 1,000 to 10,000 nodes and 57 to 98% at 50,000 nodes,
+whereas PVS usually pays off when it is about 85 to 95%. This is a hint from a very small sample, not proof. It will be
+reconsidered if move ordering improves further (for example a TT kept across moves, or SEE).
 
-**ครั้งที่ 3 (หลัง s11, `wyrd-vii` ทั้งสองฝั่ง, node เท่ากัน, 600 เกม):** −28 ± 21 ที่ 10,000 node (ขอบล่าง −50) และ +3 ± 23 ที่ 50,000 node ไม่ผ่าน และเวลาต่อ move ไม่ต่างจาก s11 (0.999–1.014)
-แม้ move ordering ดีขึ้นมากหลังมี SEE ผลก็ยังแบบเดิม: ที่ node ต่ำ PVS ทำให้แย่ลง ที่ 50k ไม่ต่าง คือ PVS ไม่ใช่ทางที่ช่วย engine นี้ที่ระดับ node ที่ใช้
-(ลองแบบ PVS ธรรมดา: move แรกค้นเต็มหน้าต่าง move ที่เหลือค้นด้วยหน้าต่างกว้างศูนย์ก่อน ค้นซ้ำเต็มหน้าต่างถ้าได้คะแนนในช่วง (alpha, beta) ทำเฉพาะ PV node)
+**Third attempt (after s11, `wyrd-vii` on both sides, equal nodes, 600 games):** -28 ± 21 at 10,000 nodes (lower bound
+-50) and +3 ± 23 at 50,000 nodes. Fails, and the time per move is no different from s11 (0.999 to 1.014). Even with much
+better move ordering after SEE the result is the same as before: PVS makes it worse at low nodes and makes no difference
+at 50k, so PVS is not a route that helps this engine at the node levels it uses. (Plain PVS was tried: the first move
+with the full window, the other moves with a zero-width window first and a re-search with the full window if the score
+falls inside (alpha, beta), applied at PV nodes only.)
 
-### 7.4 ปรับ margin ของ futility และ delta: ไม่มีค่าไหนดีกว่า
+### 7.4 Tuning the futility and delta margins: no value is better
 
-เปลี่ยนทีละค่าจาก s9 (`FUT_MARGIN` 150, `DELTA_MARGIN` 200) แข่งกับ s9 เดิม (commit `69d4dcb`) ด้วย `wyrd-vi` ทั้งสองฝั่ง ที่ 10,000 node เท่ากัน 600 เกมต่อค่า
-(เทียบที่ node เท่ากันเป็นการคัดกรอง ไม่ได้คำนึงถึงเวลาต่อ node ที่ต่างกันเล็กน้อย)
+Each value was changed one at a time from s9 (`FUT_MARGIN` 150, `DELTA_MARGIN` 200) and played against the original s9
+(commit `69d4dcb`) with `wyrd-vi` on both sides at 10,000 equal nodes, 600 games per value. (Comparing at equal nodes is a
+screen; it does not account for the slightly different time per node.)
 
-| ค่าที่เปลี่ยน | Elo เทียบ s9 | ขอบล่าง |
+| Value changed | Elo against s9 | Lower bound |
 |---|---|---:|
-| `FUT_MARGIN` 100 | +5 ± 16 | −10 |
-| `FUT_MARGIN` 220 | +1 ± 17 | −17 |
-| `FUT_MARGIN` 300 | 0 ± 19 | −20 |
-| `DELTA_MARGIN` 100 | +12 ± 22 | −9 |
-| `DELTA_MARGIN` 350 | +4 ± 19 | −15 |
+| `FUT_MARGIN` 100 | +5 ± 16 | -10 |
+| `FUT_MARGIN` 220 | +1 ± 17 | -17 |
+| `FUT_MARGIN` 300 | 0 ± 19 | -20 |
+| `DELTA_MARGIN` 100 | +12 ± 22 | -9 |
+| `DELTA_MARGIN` 350 | +4 ± 19 | -15 |
 
-ไม่มีค่าไหนผ่านเกณฑ์ ทุกค่าอยู่ในช่วงความคลาดเคลื่อน จึงคงค่าเดิม แปลว่า search ไม่ไวต่อ margin ในช่วงนี้ ที่ 50,000 node ยังไม่ได้วัด
+No value passes the rule. All lie within the error margin, so the original values stay. This means the search is not
+sensitive to the margin in this range. Not measured at 50,000 nodes.
 
 ### 7.5 s10: SEE (static exchange evaluation)
 
-เทียบกับ s9 (commit `69d4dcb`) ด้วย `wyrd-vi` ทั้งสองฝั่ง 600 เกมต่อแถว สองขั้น:
+Against s9 (commit `69d4dcb`) with `wyrd-vi` on both sides, 600 games per row, in two steps:
 
-| รุ่น | เปลี่ยนอะไร | เทียบ | 10,000 node | 50,000 node |
+| Version | What changed | Against | 10,000 nodes | 50,000 nodes |
 |---|---|---|---:|---:|
-| s10a | SEE ใน move ordering อย่างเดียว | s9 | +15 ± 24 (ไม่ผ่าน) | +35 ± 22 (ขอบล่าง +13) |
-| **s10** | s10a + ข้าม capture ที่ SEE < 0 ใน quiescence | s9 | **+97 ± 24** (ขอบล่าง +73) | **+65 ± 24** (ขอบล่าง +41) |
+| s10a | SEE in move ordering only | s9 | +15 ± 24 (fails) | +35 ± 22 (lower bound +13) |
+| **s10** | s10a + skip captures with SEE < 0 in quiescence | s9 | **+97 ± 24** (lower bound +73) | **+65 ± 24** (lower bound +41) |
 | s10 | | s10a | +70 ± 25 | +69 ± 24 |
 
-**ที่เวลาเท่ากัน** (s10 ช้ากว่า s9 ต่อ move ที่ node เท่ากัน 1.24 เท่าที่ 10k และ 1.20 เท่าที่ 50k วัดจาก `.pgn` จึงให้ s10 ใช้ 8,090 และ 41,800 node เทียบ 10,000 และ 50,000 ของ s9):
+**At equal time** (s10 is 1.24x slower than s9 per move at equal nodes at 10k and 1.20x at 50k, measured from the `.pgn`,
+so s10 was given 8,090 and 41,800 nodes against s9's 10,000 and 50,000):
 
-| node s10 vs s9 | Elo | ขอบล่าง | เวลา new/old ที่วัดซ้ำ (50k) |
+| Nodes s10 vs s9 | Elo | Lower bound | Time new/old, re-measured (50k) |
 |---|---:|---:|---:|
 | 8,090 vs 10,000 | +45 ± 25 | +20 | |
 | 41,800 vs 50,000 | +30 ± 25 | +7 | 0.97 |
 
-รับ s10 ตามกฎข้อ 2 ทั้งที่ node เท่ากันและเวลาเท่ากัน ส่วนใหญ่ของกำไรมาจากการตัด capture เสียเปรียบออกจาก quiescence (ลดจำนวน node ที่เปลืองไปกับ capture ที่ไม่มีทางดี)
-unit test `see_values_exchanges` ตรวจค่า SEE 4 กรณี
+s10 is accepted under rule 2 both at equal nodes and at equal time. Most of the gain comes from cutting losing captures
+out of quiescence (fewer nodes spent on captures that cannot be good). The unit test `see_values_exchanges` checks four
+SEE cases.
 
-**ข้อจำกัด:** วัดกับ `wyrd-vi` เท่านั้น เป็นการลองครั้งเดียว (ไม่ได้ปรับค่า threshold เช่น SEE < 0 หรือ SEE ที่ −50) เวลาต่อ move วัดบนพีซีขณะรัน 12 เกมพร้อมกัน en passant ยังไม่ผ่าน SEE
-**ผลกระทบ:** ladder (ข้อ 5) วัดซ้ำกับ s10 แล้ว ส่วน Stockfish (ข้อ 6) ยังเป็นของ s6 ต้องวัดซ้ำก่อนอ้างอิง และ net ต่อไปควรเทรนข้อมูลด้วย search รุ่นนี้
+**Limits:** measured only with `wyrd-vi`; tried once (thresholds such as SEE < 0 against SEE at -50 were not tuned); time
+per move was measured on a PC while running 12 games at once; en passant does not go through SEE.
+**Consequences:** the ladder (section 5) has been re-measured with s10; Stockfish (section 6) was still s6 at that time and
+had to be re-measured before being cited; and the next net should be trained on data made with this search.
 
 ### 7.6 s11: reverse futility pruning
 
-เทียบกับ s10 (commit `401f29a`) ด้วย `wyrd-vii` ทั้งสองฝั่ง 600 เกมต่อแถว ลอง margin ต่อ ply และ depth สูงสุดหลายค่า (ที่ 10,000 node, node เท่ากัน):
+Against s10 (commit `401f29a`) with `wyrd-vii` on both sides, 600 games per row; several margins per ply and maximum depths
+were tried (at 10,000 equal nodes):
 
-| margin / depth สูงสุด | Elo | ขอบล่าง | เวลาต่อ move new/old |
+| Margin / maximum depth | Elo | Lower bound | Time per move new/old |
 |---|---:|---:|---:|
 | 80 / 3 | +40 ± 23 | +17 | 0.87 |
 | 120 / 3 | +27 ± 21 | +6 | |
 | 200 / 3 | +42 ± 20 | +23 | 0.92 |
 | 120 / 5 | +23 ± 21 | +2 | |
 
-ที่ 50,000 node เท่ากัน: margin 80 +19 ± 23 (ขอบล่าง −4, เวลา 0.86), margin 200 +13 ± 22 (ขอบล่าง −9, เวลา 0.93) ไม่ผ่านที่ node เท่ากัน
-แต่ RFP **เร็วขึ้นต่อ move** จึงวัดที่เวลาเท่ากัน (ให้ฝั่งใหม่ใช้ node มากขึ้นตามอัตราส่วนเวลาที่วัดจาก `.pgn`):
+At 50,000 equal nodes: margin 80 +19 ± 23 (lower bound -4, time 0.86), margin 200 +13 ± 22 (lower bound -9, time 0.93);
+these fail at equal nodes. But RFP is **faster per move**, so it was measured at equal time (the new side gets more nodes
+in proportion to the time ratio measured from the `.pgn`):
 
-| ค่า | node ใหม่ vs เก่า | Elo | ขอบล่าง | เวลา new/old ที่วัดซ้ำ |
+| Value | Nodes new vs old | Elo | Lower bound | Time new/old, re-measured |
 |---|---|---:|---:|---:|
 | **80 / 3** | 11,550 vs 10,000 | **+62 ± 24** | +37 | 1.01 |
 | **80 / 3** | 58,500 vs 50,000 | **+60 ± 24** | +36 | 1.01 |
-| 200 / 3 | 53,800 vs 50,000 | +23 ± 22 | −1 | 0.98 |
+| 200 / 3 | 53,800 vs 50,000 | +23 ± 22 | -1 | 0.98 |
 
-รับ s11 ด้วย margin 80 depth ≤ 3 ตามกฎข้อ 2 ที่เวลาเท่ากัน
+s11 is accepted with margin 80 and depth <= 3 under rule 2 at equal time.
 
-**ข้อจำกัด:** เลือก margin 80 จากผลที่ 10k ของชุดเดียวกัน (4 ค่า) จึงอาจดูดีเกินจริงเล็กน้อย แต่การวัดที่เวลาเท่ากันเป็นชุดเกมใหม่ ค่าเวลาต่อ move วัดบนพีซีขณะรัน 12 เกมพร้อมกัน
-ladder ยังเป็นของ s10 + `wyrd-vi` และ net ต่อไปควรเทรนข้อมูลด้วย search รุ่นนี้
+**Limits:** margin 80 was chosen from the 10k results of the same set (4 values), so it may look slightly better than it
+is; but the equal-time measurement is a new set of games. The time per move was measured on a PC while 12 games ran at
+once. The ladder is still for s10 with `wyrd-vi`, and the next net should be trained on data made with this search.
 
-### 7.7 aspiration window: ไม่รับ
+### 7.7 Aspiration window: not accepted
 
-ที่ราก ตั้งแต่ depth 4 ค้นด้วยหน้าต่างแคบรอบคะแนนของ depth ก่อน (± delta) ถ้า fail low หรือ fail high ขยายฝั่งนั้น ×3 (เต็มความกว้างเมื่อ delta ≥ 400) แล้วค้นซ้ำ
-เทียบกับ s11 (commit `61f2095`) ด้วย `wyrd-vii` ทั้งสองฝั่ง node เท่ากัน 600 เกมต่อแถว (เวลาต่อ move ใกล้เดิม 1.00–1.02):
+At the root, from depth 4, search with a narrow window around the score of the previous depth (+- delta); on a fail low or
+fail high, widen that side by 3x (full width when delta >= 400) and search again. Against s11 (commit `61f2095`) with
+`wyrd-vii` on both sides at equal nodes, 600 games per row (time per move close to unchanged, 1.00 to 1.02):
 
-| delta | 10,000 node | 50,000 node |
+| delta | 10,000 nodes | 50,000 nodes |
 |---:|---:|---:|
-| 25 | +14 ± 18 (ขอบล่าง −4) | +23 ± 21 (ขอบล่าง +2) |
-| 50 | +12 ± 16 (ขอบล่าง −4) | +10 ± 20 (ขอบล่าง −10) |
-| 100 | +14 ± 16 (ขอบล่าง −2) | +27 ± 17 (ขอบล่าง +10) |
-| 50 + PVS | −17 ± 21 | +6 ± 23 |
+| 25 | +14 ± 18 (lower bound -4) | +23 ± 21 (lower bound +2) |
+| 50 | +12 ± 16 (lower bound -4) | +10 ± 20 (lower bound -10) |
+| 100 | +14 ± 16 (lower bound -2) | +27 ± 17 (lower bound +10) |
+| 50 + PVS | -17 ± 21 | +6 ± 23 |
 
-ค่า delta 100 ดีที่สุด จึงแข่งชุดอิสระที่สอง (`book2`): 10k −2 ± 14, 50k +16 ± 18 (ขอบล่าง −2) รวมสองชุด 1,200 เกมโดยคำนวณเอง: 10k ราว +6 ± 18 (ขอบล่าง −12), 50k ราว +21 ± 17 (ขอบล่าง +4)
-**ไม่รับ** เพราะที่ 10,000 node ไม่ผ่าน ทิศทางเป็นบวกเสมอและดูเหมือนช่วยมากขึ้นเมื่อ node มากขึ้น (ที่ 50k ผ่านเมื่อรวม) แต่ยังไม่พอ และผลระดับ node ต่ำสุดคือระดับที่ ESP32 น่าจะใช้
-โค้ดไม่ได้เก็บไว้ใน engine (คืนเป็น s11) ถ้าจะกลับมาลอง ให้เริ่มจาก delta 100 และวัดที่ 100,000 node ขึ้นไปด้วย
+Delta 100 was best, so a second independent set (`book2`) was played: 10k -2 ± 14, 50k +16 ± 18 (lower bound -2). Pooling
+the two sets (1,200 games, computed by hand): 10k about +6 ± 18 (lower bound -12), 50k about +21 ± 17 (lower bound +4).
+**Not accepted** because it fails at 10,000 nodes. The direction is always positive and it seems to help more as nodes
+grow (it passes at 50k when pooled), but not enough; and the lowest node level is the level an ESP32 is likely to use.
+The code was not kept in the engine (reverted to s11). To revisit, start from delta 100 and measure at 100,000 nodes and
+above as well.
 
-### 7.8 LMR แบบ logarithmic: ไม่รับ
+### 7.8 Logarithmic LMR: not accepted
 
-เปลี่ยนการลดของ LMR จากตารางคงที่ (1 ply, หรือ 2 ply เมื่อ index ≥ 5 และ depth ≥ 5) เป็น `ilog2(depth) * ilog2(index) / 2` ขั้นต่ำ 1 และไม่เกิน depth − 2 เงื่อนไขว่า move ไหนถูกลดไม่เปลี่ยน
-เทียบกับ s11 (commit `acbf482`) ด้วย `wyrd-ix` ทั้งสองฝั่ง node เท่ากัน 600 เกมต่อระดับ ชุด opening เดียว (`book`):
+The LMR reduction was changed from the fixed table (1 ply, or 2 plies when index >= 5 and depth >= 5) to
+`ilog2(depth) * ilog2(index) / 2`, at least 1 and at most depth - 2. Which moves are reduced did not change. Against s11
+(commit `acbf482`) with `wyrd-ix` on both sides at equal nodes, 600 games per level, one opening set (`book`):
 
-| ระดับ | Elo | ขอบล่าง |
+| Level | Elo | Lower bound |
 |---:|---:|---:|
-| 10,000 node | +12 ± 22 | −9.8 |
-| 50,000 node | −9 ± 23 | −31.3 |
+| 10,000 nodes | +12 ± 22 | -9.8 |
+| 50,000 nodes | -9 ± 23 | -31.3 |
 
-**ไม่รับ** ทั้งสองระดับอยู่ในช่วง error bar และที่ 50k เป็นลบ โค้ดไม่ได้เก็บไว้ (คืนเป็น s11) ไม่ได้ลองสูตรอื่นหรือปรับค่าคงที่ของสูตร
+**Not accepted**: both levels are within the error bar and 50k is negative. The code was not kept (reverted to s11).
+Other formulas and constants of the formula were not tried.
 
-### 7.9 late move pruning: ไม่รับ
+### 7.9 Late move pruning: not accepted
 
-ที่ depth ≤ 3 ข้าม quiet move ที่ index ≥ 3 + depth² (depth 1: 4, depth 2: 7, depth 3: 12) เมื่อไม่ถูกรุก ไม่ใช่ killer ไม่รุก และมี move ที่ดีกว่าเสมอตัวแล้ว
-เทียบกับ s11 (commit `4a5dd29`) ด้วย `wyrd-ix` ทั้งสองฝั่ง node เท่ากัน 600 เกมต่อระดับ ชุด opening เดียว (`book`):
+At depth <= 3, skip quiet moves with index >= 3 + depth^2 (depth 1: 4, depth 2: 7, depth 3: 12) when not in check, not a
+killer, not giving check, and a move at least as good as a draw has already been found. Against s11 (commit `4a5dd29`)
+with `wyrd-ix` on both sides at equal nodes, 600 games per level, one opening set (`book`):
 
-| ระดับ | Elo | ขอบล่าง |
+| Level | Elo | Lower bound |
 |---:|---:|---:|
-| 10,000 node | −122 ± 27 | −150 |
-| 50,000 node | −3 ± 24 | −27 |
+| 10,000 nodes | -122 ± 27 | -150 |
+| 50,000 nodes | -3 ± 24 | -27 |
 
-**ไม่รับ** ที่ 10k แย่ลงมาก (search ตื้น ทำให้ depth ≤ 3 เป็นส่วนใหญ่ของต้นไม้ การข้ามจึงตัด move ดีทิ้ง) ที่ 50k เท่าเดิม โค้ดไม่ได้เก็บไว้ ถ้าจะกลับมาลองให้ใช้ threshold หลวมกว่านี้มาก
-(การรันครั้งแรกได้ 0.00 เป๊ะเพราะ edit ไม่ติด จึงแข่งโค้ดเดียวกันเอง ผลนั้นทิ้ง)
+**Not accepted**: much worse at 10k (a shallow search means depth <= 3 is most of the tree, so skipping throws away good
+moves), and unchanged at 50k. The code was not kept. If revisited, use a much looser threshold. (The first run gave an
+exact 0.00 because the edit did not take effect, so the same code played itself; that result was discarded.)
 
-### 7.10 razoring: ไม่รับ
+### 7.10 Razoring: not accepted
 
-ที่ node แบบ zero-window (`beta == alpha + 1`) ที่ไม่ใช่ราก ไม่ถูกรุก และ depth ≤ ค่าสูงสุด ถ้า eval + margin × depth ≤ alpha ให้ลอง quiescence ก่อน และคืนค่านั้นถ้ายัง ≤ alpha โดยไม่ search เต็ม
-เทียบกับ HEAD ที่มีการเร่งความเร็ว (commit `9c434c4`, search s11) ด้วย `wyrd-1-ii` ทั้งสองฝั่ง node เท่ากัน 10,000 node 600 เกมต่อแถว ชุด opening เดียว (`book`):
+At a zero-window node (`beta == alpha + 1`) that is not the root, not in check, with depth <= the maximum, if static eval
+plus margin x depth <= alpha, run quiescence first and return its value if it is still <= alpha, without a full search.
+Against the engine at commit `9c434c4` (search s11, including the speed work of section 7.11) with `wyrd-1-ii` on both
+sides at 10,000 equal nodes, 600 games per row, one opening set (`book`):
 
-| depth สูงสุด / margin ต่อ ply | Elo | ขอบล่าง |
+| Maximum depth / margin per ply | Elo | Lower bound |
 |---|---:|---:|
-| 2 / 250 | +3.5 ± 5.1 | −1.6 |
-| 2 / 400 | +1.7 ± 4.4 | −2.7 |
-| 3 / 300 | +3.5 ± 4.8 | −1.3 |
+| 2 / 250 | +3.5 ± 5.1 | -1.6 |
+| 2 / 400 | +1.7 ± 4.4 | -2.7 |
+| 3 / 300 | +3.5 ± 4.8 | -1.3 |
 
-**ไม่รับ** ทั้งสามค่าอยู่ในช่วง error bar ช่วง error แคบ (±5) เพราะเกือบทุกคู่เกมออกผลเหมือนกัน (286 จาก 300 คู่) แปลว่า razoring แทบไม่เปลี่ยนการเล่น
-สันนิษฐานว่า futility ที่ depth ≤ 2 และ reverse futility ตัด node แบบเดียวกันไปก่อน (ยังไม่ได้นับว่า razoring ทำงานกี่ครั้ง) ไม่ได้วัดที่ 50k node
-โค้ดไม่ได้เก็บไว้ใน engine (คืนเป็น s11)
+**Not accepted**: all three values are within the error bar. The error bar is narrow (±5) because almost every pair of
+games had the same result (286 of 300 pairs), which means razoring barely changes how the engine plays. The presumption is
+that futility pruning at depth <= 2 and reverse futility pruning cut the same nodes first (the number of times razoring
+fired was not counted). Not measured at 50k. The code was not kept (reverted to s11).
+
+### 7.11 Implementation speed: same results, faster (2026-12-01)
+
+Changes that must not alter play, checked with `engine/examples/bench.rs` (8 positions at a fixed node count, printing the
+best move, score and node count of each):
+
+| Change | nodes/s (1M nodes x 8 positions) |
+|---|---:|
+| Before | 3.27M |
+| Fat LTO and one codegen unit (`[profile.release]`), fixed-size accumulators (no `Vec` per node), stack move lists with the end-of-game check merged into move generation | 4.93M |
+| Both accumulator views updated in one pass per move | 5.12M |
+
+Moves, scores and node counts were identical to the original code at 50k, 300k and 1M nodes. Tried and not kept because
+the gain was within noise: `panic = "abort"` (no gain), a smaller accumulator (about 2%), an accumulator stack indexed by
+ply (about 0.7%), and `-C target-cpu=native` (about 2%, and the binary would only run on CPUs with the same features).
+Because play at a given node limit is unchanged, no A/B match was needed; but at equal time the engine now reaches about
+1.55x more nodes, so every "equal time" figure in this document predates this speed-up.
 
 ---
 
-## 8. ผล A/B ของ net
+## 8. Net A/B results
 
-| net | คู่แข่ง | Elo | ± | เกม | ผล |
+| Net | Opponent | Elo | +- | Games | Result |
 |---|---|---:|---:|---:|---|
-| wyrd-i (wdl 0.5, ทดลอง 20 superbatches) | material eval | −148 | 24 | 600 | ไม่รับ |
-| wyrd-i (wdl 0.0, 200 superbatches) | material eval | +14 | 20 | 600 | ไม่รับ (ไม่มีนัยสำคัญ ใช้เป็นผู้เล่นสร้างข้อมูลรอบ 2 เท่านั้น) |
-| r2b (wdl 0.3, ข้อมูลรอบ 2) | material eval | −35 | 19 | 600 | ไม่รับ |
-| wyrd-ii | material eval / wyrd-i | +115 / +117 | 23 / 22 | 600 | รับ |
-| r3a (ข้อมูลรอบ 3 อย่างเดียว) | wyrd-ii | +63 | 22 | 600 | ไม่รับ (ใช้ข้อมูลรอบเดียว) |
-| wyrd-iii (ข้อมูลรอบ 2+3) | wyrd-ii / material eval | +81 / +166 | 22 / 25 | 600 | รับ |
-| wyrd-iv (ข้อมูลรอบ 2–4) | wyrd-iii / material eval | +31 / +212 | 22 / 27 | 600 | รับ |
-| wyrd-v (ข้อมูลรอบ 2–5, search s9) | wyrd-iv | +64 (10k), +83 (50k) | 25, 26 | 600 ต่อระดับ | รับ |
-| wyrd-vi (ข้อมูลรอบ 2–6) | wyrd-v | +47 (10k), +42 (50k) | 25, 25 | 600 ต่อระดับ | รับ |
-| r7b (ข้อมูลรอบ 2–7 สร้างที่ 20,000 node ต่อ move) | wyrd-vi | +22 (10k), +14 (50k) | 25, 24 | 600 ต่อระดับ | **ไม่รับ** (ข้อ 8.2) |
-| r8a (ข้อมูลรอบ 2–8 สร้างด้วย wyrd-vii + s11, wdl 0.0) | wyrd-vii | −9 (10k), −12 (50k) | 25, 24 | 600 ต่อระดับ | **ไม่รับ** (ติดลบเล็กน้อยทั้งสองระดับ) |
-| **wyrd-1** = r9d (ข้อมูลเดียวกับ wyrd-ix แต่ตัดตำแหน่งซ้ำ เหลือ 5,803,975, wdl 0.1) | wyrd-ix | +65, +52, +70 (10k), +61, +44, +54 (50k); เฉลี่ยราว +62 ± 14 และ +53 ± 15 | 24–26 ต่อชุด | 3 ชุด × 600 เกม ต่อระดับ | **รับ** (ผ่านกฎ rule 2 ทุกชุดเดี่ยว ๆ ขอบล่าง +18 ถึง +46) |
-| **wyrd-ix** = r9a (ข้อมูลรอบ 2–9 สร้างด้วย wyrd-viii + s11, wdl 0.1) | wyrd-viii | ≈ +25 ± 15 (10k), ≈ +24 ± 14 (50k) | 15, 14 | 1,800 เกม (3 ชุด × 600 ต่อระดับ) | **รับ** (ชุดเดี่ยว ๆ: 10k +30, +8, +38; 50k +41, +12, +20 ผ่าน 3 จาก 6 ชุด ทั้งหกเป็นบวก; รวมสามชุดโดยคำนวณเอง ขอบล่าง ≈ +10.5 และ ≈ +10) |
-| **wyrd-viii** = r8w1 (ข้อมูลเดียวกับ r8a, **wdl 0.1**) | wyrd-vii | +57 และ +79 (10k), +80 และ +63 (50k) | 26, 26, 25, 25 | 600 ต่อชุด ชุดละ 2 book | **รับ** (ผ่านทั้ง 4 ชุด ขอบล่าง +31 ถึง +55) |
-| **wyrd-vii** = r7c (ข้อมูลรอบ 2–7 สร้างด้วย search s10, 5,000 node) | wyrd-vi | +34 (10k), +23 และ +35 (50k) | 25, 24, 24 | 600 ต่อชุด | **รับ** (ผู้ดูแลตัดสิน: ที่ 10k ขอบล่าง +8; ที่ 50k ชุดแรกขอบล่าง −2 ชุดอิสระ `book2` ขอบล่าง +11; รวม 1,200 เกมได้ราว +29 ± 18 ขอบล่าง ~+11.5 คำนวณเอง) |
-| r7a (ข้อมูลรอบ 2–7) | wyrd-vi | +39 (10k), +17 และ +20 (50k) | 26, 25, 24 | 600 ต่อชุด | **ไม่รับ** (ที่ 50k ไม่ผ่าน; รวม 1,200 เกมอิสระได้ราว +18 ± 18 ขอบล่าง ~+0.7 คำนวณเอง) |
+| wyrd-i (wdl 0.5, trial of 20 superbatches) | material eval | -148 | 24 | 600 | not accepted |
+| wyrd-i (wdl 0.0, 200 superbatches) | material eval | +14 | 20 | 600 | not accepted (not significant; used only as the round 2 data player) |
+| r2b (wdl 0.3, round 2 data) | material eval | -35 | 19 | 600 | not accepted |
+| wyrd-ii | material eval / wyrd-i | +115 / +117 | 23 / 22 | 600 | accepted |
+| r3a (round 3 data only) | wyrd-ii | +63 | 22 | 600 | not accepted (single-round data) |
+| wyrd-iii (round 2+3 data) | wyrd-ii / material eval | +81 / +166 | 22 / 25 | 600 | accepted |
+| wyrd-iv (round 2 to 4 data) | wyrd-iii / material eval | +31 / +212 | 22 / 27 | 600 | accepted |
+| wyrd-v (round 2 to 5 data, search s9) | wyrd-iv | +64 (10k), +83 (50k) | 25, 26 | 600 per level | accepted |
+| wyrd-vi (round 2 to 6 data) | wyrd-v | +47 (10k), +42 (50k) | 25, 25 | 600 per level | accepted |
+| r7b (round 2 to 7 data made at 20,000 nodes per move) | wyrd-vi | +22 (10k), +14 (50k) | 25, 24 | 600 per level | **not accepted** (section 8.2) |
+| r8a (round 2 to 8 data made with wyrd-vii + s11, wdl 0.0) | wyrd-vii | -9 (10k), -12 (50k) | 25, 24 | 600 per level | **not accepted** (slightly negative at both levels) |
+| **wyrd-1** = r9d (the same data as wyrd-ix with repeated positions removed, leaving 5,803,975, wdl 0.1) | wyrd-ix | +65, +52, +70 (10k), +61, +44, +54 (50k); averages about +62 ± 14 and +53 ± 15 | 24 to 26 per set | 3 sets x 600 games per level | **accepted** (every single set passes rule 2, lower bounds +18 to +46) |
+| **wyrd-ix** = r9a (round 2 to 9 data made with wyrd-viii + s11, wdl 0.1) | wyrd-viii | about +25 ± 15 (10k), about +24 ± 14 (50k) | 15, 14 | 1,800 games (3 sets x 600 per level) | **accepted** (single sets: 10k +30, +8, +38; 50k +41, +12, +20, so 3 of 6 sets pass and all six are positive; pooling the three sets by hand gives lower bounds of about +10.5 and about +10) |
+| **wyrd-viii** = r8w1 (the same data as r8a, **wdl 0.1**) | wyrd-vii | +57 and +79 (10k), +80 and +63 (50k) | 26, 26, 25, 25 | 600 per set, 2 books | **accepted** (all 4 sets pass, lower bounds +31 to +55) |
+| **wyrd-vii** = r7c (round 2 to 7 data made with search s10, 5,000 nodes) | wyrd-vi | +34 (10k), +23 and +35 (50k) | 25, 24, 24 | 600 per set | **accepted** (maintainer's decision: at 10k the lower bound is +8; at 50k the first set has lower bound -2 and the independent set `book2` has +11; pooling 1,200 games gives about +29 ± 18, lower bound about +11.5, computed by hand) |
+| r7a (round 2 to 7 data) | wyrd-vi | +39 (10k), +17 and +20 (50k) | 26, 25, 24 | 600 per set | **not accepted** (fails at 50k; pooling 1,200 independent games gives about +18 ± 18, lower bound about +0.7, computed by hand) |
 
-ผลทั้งหมดที่ 10,000 node ต่อ move เว้นแต่ระบุ รายละเอียด (คำสั่ง, ข้อมูล, commit) ของ net แต่ละตัวอยู่ใน [`../nets/RECORDS.md`](../nets/RECORDS.md)
-(ตัวอย่างบทเรียนใน `r7a`: การรัน 1,200 เกมจากชุด opening 300 ตำแหน่งให้เกมซ้ำกันเอง ผลนั้นใช้ไม่ได้ ดูข้อ 3.1)
+All results are at 10,000 nodes per move unless stated. Details (commands, data, commit) of each net are in
+[`../nets/RECORDS.md`](../nets/RECORDS.md). (A lesson from `r7a`: running 1,200 games from a 300-position opening set makes
+games repeat themselves, so that result is unusable; see section 3.1.)
 
-### 8.1 ทดสอบ hidden size
+### 8.1 Hidden size test
 
-เทรน net ที่ hidden size ต่างกัน (ที่เหลือเหมือนกัน) แล้วแข่งกับ `wyrd-vi` (H = 32) ด้วย engine เดียวกัน (search s9, commit `53bbbb8`)
-ทุกขนาดเทรนจากข้อมูลชุดเดียวกับที่ได้ `wyrd-vi` (รอบ 2–6, 5,560,850 ตำแหน่ง) สูตรเดียวกัน (`wdl 0.0`, 200 superbatches × 339 batches) เทรนเพียงครั้งเดียวต่อขนาด
-คำสั่ง: `wyrdmate-trainer data/r6train.data 200 339 16384 0.0 r6h<H> <H>` (hidden size เป็นอาร์กิวเมนต์ที่ 7 ของ trainer)
-ผลดิบ `logs/ab-size-*.txt` (git-ignored) net ทดลองอยู่ใน `checkpoints/r6h*-200/` ไม่ได้เข้า `nets/`
+Nets with different hidden sizes (everything else the same) were trained and played against `wyrd-vi` (H = 32) with the
+same engine (search s9, commit `53bbbb8`). Every size was trained from the same data that produced `wyrd-vi` (rounds 2 to
+6, 5,560,850 positions) with the same recipe (`wdl 0.0`, 200 superbatches x 339 batches), once per size. Command:
+`wyrdmate-trainer data/r6train.data 200 339 16384 0.0 r6h<H> <H>` (hidden size is the trainer's 7th argument). Raw results
+are `logs/ab-size-*.txt` (git-ignored); the trial nets are in `checkpoints/r6h*-200/` and did not go into `nets/`.
 
-**loss เทียบกันได้ในตารางนี้** เพราะใช้ข้อมูลชุดเดียวกัน (ต่างจากข้ามรอบที่เทียบไม่ได้)
+**Loss is comparable in this table** because the data is the same (unlike across rounds, where it is not).
 
-| hidden size | ไฟล์ | loss สุดท้าย | Elo เทียบ wyrd-vi ที่ node เท่ากัน (10k / 50k) | เวลาต่อ move เทียบ wyrd-vi |
+| Hidden size | File | Final loss | Elo against wyrd-vi at equal nodes (10k / 50k) | Time per move against wyrd-vi |
 |---:|---:|---:|---|---:|
-| 16 | 24,704 B | 0.001599 | −24 ± 26 / −27 ± 24 | ~1.0 (1.02–1.05) |
-| **32 (wyrd-vi)** | 49,408 B | 0.001436 | (ฐาน) | 1.0 |
+| 16 | 24,704 B | 0.001599 | -24 ± 26 / -27 ± 24 | about 1.0 (1.02 to 1.05) |
+| **32 (wyrd-vi)** | 49,408 B | 0.001436 | (base) | 1.0 |
 | 64 | 98,752 B | 0.001269 | +25 ± 25 / +21 ± 25 | 1.22 / 1.19 |
 | 128 | 197,440 B | 0.001090 | +30 ± 25 / +34 ± 25 | 1.45 / 1.42 |
 
-**ที่เวลาเท่ากัน** (net ใหญ่ใช้ node น้อยลงตามอัตราส่วนเวลาข้างบน วัดเวลาต่อ move จริงซ้ำจาก `.pgn` ได้ 0.93–0.98 เท่าของ wyrd-vi จึงเป็นการเทียบที่ net ใหญ่ได้เวลาน้อยกว่าเล็กน้อย):
+**At equal time** (the bigger net gets fewer nodes in proportion to the time ratios above; re-measuring the real time per
+move from the `.pgn` gave 0.93 to 0.98 times that of wyrd-vi, so the bigger net got slightly less time):
 
-| hidden size | node ของ net ทดลอง vs wyrd-vi | Elo | เวลา new/old |
+| Hidden size | Nodes of the trial net vs wyrd-vi | Elo | Time new/old |
 |---:|---|---:|---:|
-| 64 | 8,220 vs 10,000 | −19 ± 26 | 0.94 |
+| 64 | 8,220 vs 10,000 | -19 ± 26 | 0.94 |
 | 64 | 42,160 vs 50,000 | +1 ± 25 | 0.98 |
-| 128 | 6,890 vs 10,000 | −53 ± 26 | 0.93 |
-| 128 | 35,200 vs 50,000 | −18 ± 26 | 0.97 |
+| 128 | 6,890 vs 10,000 | -53 ± 26 | 0.93 |
+| 128 | 35,200 vs 50,000 | -18 ± 26 | 0.97 |
 
-**สรุป (ตามที่วัดได้):**
+**Summary (as measured):**
 
-- loss ลดลงชัดเจนตามขนาด (0.0016 → 0.0011) แต่ Elo ที่ node เท่ากันเพิ่มไม่มาก (H = 128 ได้ราว +30 ซึ่งเฉียดเกณฑ์: ขอบล่าง +5 ที่ 10k และ +8 ที่ 50k, H = 64 ไม่ผ่าน)
-  ยืนยันซ้ำว่า loss ที่ต่ำลงไม่ได้แปลว่าเล่นเก่งขึ้นตามสัดส่วน
-- **ที่เวลาเท่ากัน net ใหญ่ไม่คุ้ม**: H = 64 เท่ากับ H = 32, H = 128 แย่กว่า (ต้องเสียความลึกของ search ไปกับ net ที่ช้ากว่า)
-- H = 16 แย่กว่า H = 32 เล็กน้อย (ไม่ผ่านเกณฑ์ที่ขอบ ±) และไม่เร็วขึ้นอย่างวัดได้ บนพีซีเวลาต่อ move ส่วนใหญ่จึงไม่ได้อยู่ที่ net ที่ขนาดเล็ก
-  (ข้อนี้เป็นข้อสังเกตจากตัวเลข ไม่ได้ทดสอบแยก) จึงไม่มีเหตุผลที่จะลดขนาดเพื่อความเร็ว แต่ H = 16 ประหยัด RAM ครึ่งหนึ่ง (~25 KB) ถ้างบ RAM ตึงมาก
-- ผลแนะนำ: **คง H = 32** ไม่ได้ทดสอบ H ที่ไม่ใช่ 32 กับ firmware
+- Loss falls clearly with size (0.0016 to 0.0011) but the Elo gain at equal nodes is small (H = 128 gives about +30, which
+  is close to the threshold: lower bounds +5 at 10k and +8 at 50k; H = 64 fails). This confirms again that a lower loss
+  does not translate proportionally into stronger play.
+- **At equal time a bigger net is not worth it**: H = 64 ties H = 32 and H = 128 is worse (search depth is lost to a slower
+  net).
+- H = 16 is slightly worse than H = 32 (fails at the edge of the ±) and is not measurably faster; on a PC most of the time
+  per move is therefore not in the net at small sizes (an observation from the numbers, not tested separately). So there is
+  no reason to shrink the net for speed, but H = 16 halves the RAM (about 25 KB) if the RAM budget is very tight.
+- Recommendation: **keep H = 32**. Sizes other than 32 were not tested on the firmware.
 
-**ข้อจำกัด:** เทรนครั้งเดียวต่อขนาด (ยังไม่รู้ความผันผวนระหว่างการเทรนซ้ำ) เวลาเป็นเวลาบนพีซีขณะรัน 12 เกมพร้อมกัน บน ESP32 สัดส่วนต้นทุนของ net ต่อ search อาจต่างออกไป
-(ซึ่งอาจทำให้ net ใหญ่เสียเปรียบมากกว่านี้ หรือน้อยกว่านี้) ผลนี้ใช้กับข้อมูล ~5.6 ล้านตำแหน่งเท่านั้น net ใหญ่ขึ้นอาจได้เปรียบเมื่อข้อมูลมากขึ้น และยังไม่ได้ทดสอบ hidden layer หลายชั้นหรือ feature ที่ละเอียดขึ้น
+**Limits:** one training run per size (the variation between repeated runs was not known then); time is on a PC while 12
+games ran at once; on an ESP32 the cost ratio of the net to the search may differ (which could penalise a bigger net more
+or less). The result applies to about 5.6 million positions only; a bigger net may benefit from more data, and multiple
+hidden layers and finer features have not been tested.
 
-### 8.2 ทดสอบคุณภาพ datagen (`r7b`)
+### 8.2 Datagen quality test (`r7b`)
 
-คำถาม: ข้อมูลที่ search ลึกขึ้นต่อ move ช่วยหรือไม่ `r7b` ใช้ข้อมูลรอบ 7 ที่สร้างด้วย **20,000 node ต่อ move** (4 × 2,500 เกม, seed 91–94, ผู้เล่นคือ `wyrd-vi` + s9) รวมข้อมูลรอบ 2–6 ทั้งหมด = 6,594,606 ตำแหน่ง
-(datagen ใช้เวลา 32 นาที) สูตรเทรนเดิม: `wyrdmate-trainer data/r7btrain.data 200 403 16384 0.0 r7b` loss สุดท้าย 0.001635 (เทียบข้ามชุดข้อมูลไม่ได้)
+Question: does data from a deeper search per move help? `r7b` used round 7 data made with **20,000 nodes per move** (4 x
+2,500 games, seeds 91 to 94, the player being `wyrd-vi` + s9), together with all the round 2 to 6 data, for 6,594,606
+positions (datagen took 32 minutes). Same recipe: `wyrdmate-trainer data/r7btrain.data 200 403 16384 0.0 r7b`; final loss
+0.001635 (not comparable across datasets).
 
-| node limit | Elo เทียบ wyrd-vi (600 เกม) | ขอบล่าง | ผลตามกฎข้อ 2 |
+| Node limit | Elo against wyrd-vi (600 games) | Lower bound | Result under rule 2 |
 |---:|---|---:|---|
-| 10,000 | +22 ± 25 | −2 | ไม่ผ่าน |
-| 50,000 | +14 ± 24 | −10 | ไม่ผ่าน |
+| 10,000 | +22 ± 25 | -2 | fails |
+| 50,000 | +14 ± 24 | -10 | fails |
 
-ทิศทางเป็นบวกแต่ไม่พ้น error bar จึงไม่รับ ข้อมูลคุณภาพสูงขึ้นอาจช่วยเล็กน้อย แต่ไม่ใช่คอขวดใหญ่ (เทียบ `r7a` ที่ใช้ 5,000 node: +39 / +17 ที่ 10k / 50k ซึ่งไม่ได้ต่ำกว่า)
-แข่ง `r7b` กับ `r7a` โดยตรง (600 เกม): 10,000 node **+34 ± 25** (ขอบล่าง +8) 50,000 node **−3 ± 24** (ขอบล่าง −28) เท่ากันที่ 50k จึงสรุปว่า node ต่อ move ที่สูงขึ้นไม่ได้ทำให้ net ดีขึ้นชัดเจน เทรนครั้งเดียว ยังไม่รู้ความผันผวนระหว่างการเทรนซ้ำ
+The direction is positive but does not clear the error bar, so it is not accepted. Higher-quality data may help a little
+but is not a big bottleneck (compare `r7a`, which used 5,000 nodes: +39 / +17 at 10k / 50k, which is not lower). Playing
+`r7b` directly against `r7a` (600 games): 10,000 nodes **+34 ± 25** (lower bound +8), 50,000 nodes **-3 ± 24** (lower
+bound -28). Equal at 50k, so the conclusion is that more nodes per move do not make the net clearly better. One training
+run; the variation between repeated runs was not known.
 
-### 8.3 ทดสอบ wdl (สัดส่วนผลเกมจริงในเฉลย)
+### 8.3 `wdl` test (the share of the real game result in the target)
 
-ข้อมูลรอบ 8 ชุดเดียว (7,647,183 ตำแหน่ง) สูตรเดียวกัน (200 superbatches × 467 batches) เปลี่ยนเฉพาะ `wdl` (อาร์กิวเมนต์ที่ 5 ของ trainer) เทรนครั้งเดียวต่อค่า
-แข่งกับ `wyrd-vii` (engine s11 commit `0558764` ทั้งสองฝั่ง) 600 เกมต่อแถว คำอธิบายว่า `wdl` คืออะไรอยู่ที่ [TRAINING.md](TRAINING.md) ข้อ 3
+One round 8 dataset (7,647,183 positions), the same recipe (200 superbatches x 467 batches), changing only `wdl` (the
+trainer's 5th argument), one training run per value. Played against `wyrd-vii` (engine s11 commit `0558764` on both sides),
+600 games per row. What `wdl` is, is explained in [TRAINING.md](TRAINING.md), section 3.
 
-| wdl | net | loss สุดท้าย | 10,000 node | 50,000 node |
+| wdl | Net | Final loss | 10,000 nodes | 50,000 nodes |
 |---:|---|---:|---|---|
-| 0.0 | r8a | 0.001656 | −9 ± 25 | −12 ± 24 |
-| **0.1** | **r8w1 = wyrd-viii** | 0.002605 | **+57 ± 26** (ขอบล่าง +31) | **+80 ± 25** (ขอบล่าง +55) |
-| 0.2 | r8w2 | 0.005226 | +20 ± 25 (ขอบล่าง −5) | +38 ± 26 (ขอบล่าง +12) |
-| 0.3 | r8w3 | 0.009397 | −60 ± 26 | −22 ± 26 |
-| 0.4 | r8w4 | 0.015218 | −114 ± 26 | −113 ± 27 |
+| 0.0 | r8a | 0.001656 | -9 ± 25 | -12 ± 24 |
+| **0.1** | **r8w1 = wyrd-viii** | 0.002605 | **+57 ± 26** (lower bound +31) | **+80 ± 25** (lower bound +55) |
+| 0.2 | r8w2 | 0.005226 | +20 ± 25 (lower bound -5) | +38 ± 26 (lower bound +12) |
+| 0.3 | r8w3 | 0.009397 | -60 ± 26 | -22 ± 26 |
+| 0.4 | r8w4 | 0.015218 | -114 ± 26 | -113 ± 27 |
 
-`r8w1` แข่งซ้ำกับ opening book อิสระ (`book2.epd`): +79 ± 26 ที่ 10k (ขอบล่าง +52) และ +63 ± 25 ที่ 50k (ขอบล่าง +38) ผ่านทั้ง 4 ชุด รับเป็น `wyrd-viii`
-loss ต่างค่า wdl กันเปรียบเทียบไม่ได้ (เป้าหมายต่างกัน: ผลเกมมีแค่ 3 ค่า ทายยากกว่า) ผลแข่งเป็นตัวตัดสิน
+`r8w1` was played again with an independent opening book (`book2.epd`): +79 ± 26 at 10k (lower bound +52) and +63 ± 25 at
+50k (lower bound +38); it passed all 4 sets and was accepted as `wyrd-viii`. Losses at different wdl values cannot be
+compared (the targets differ: a game result takes only 3 values, which is harder to predict); the match result decides.
 
-**ที่อ่านได้:** ผสมผลเกมจริงเล็กน้อย (0.1) ช่วยมาก ผสมมาก (0.3–0.4) พัง และ 0.0 ติดลบเมื่อข้อมูลสะสมมากขึ้น คำอธิบาย (ยังเป็นสมมติฐาน ไม่ได้ทดสอบแยก): คะแนนของ search มาจาก net รุ่นก่อน
-ผลเกมจริงเป็นข้อมูลที่ไม่ได้มาจาก net จึงช่วยแก้ความเอนเอียงของมัน แต่ผลเกมมี noise ใส่มากไปจึงเสีย ดู D-012 ใน `decisions.md`
+**What can be read from it:** mixing in a little real game result (0.1) helps a lot, mixing a lot (0.3 to 0.4) breaks it,
+and 0.0 went negative once the accumulated data grew. The explanation (still a hypothesis, not tested separately): the
+search's scores come from the previous net, while the real game result is data that does not come from a net and so
+corrects its bias; but game results are noisy, so too much hurts. See D-012 in `decisions.md`.
 
-**ข้อจำกัด:** เทรนครั้งเดียวต่อค่า ยังไม่รู้ความผันผวนของการเทรนซ้ำ (ส่วนต่าง +57 ถึง +80 เทียบ −10 ใหญ่กว่าความผันผวนปกติของแมตช์มาก แต่ยังไม่ได้ทดสอบเทรนซ้ำ)
-ไม่ได้ลองค่าระหว่าง 0.0–0.1 (เช่น 0.05) และไม่ได้ลอง wdl กับข้อมูลรอบก่อนหน้า ผลนี้ใช้กับข้อมูลรอบ 8 เท่านั้น ยังไม่ได้วัด ladder และ Stockfish กับ net นี้
+**Limits:** one training run per value, so the variation between repeated runs was not known (the gap from +57 to +80
+against -10 is much larger than ordinary match variation, but repeated training was not tested). Values between 0.0 and 0.1
+(such as 0.05) were not tried, and wdl was not tried on earlier rounds' data. The result applies to round 8 data only. The
+ladder and Stockfish were not measured with this net.
 
-### 8.4 wdl ทดสอบซ้ำบนข้อมูลของ wyrd-1 (`r10a`, `r10b`, `r10c`): ไม่รับ
+### 8.4 `wdl` retested on the wyrd-1 data (`r10a`, `r10b`, `r10c`): not accepted
 
-ข้อมูลชุดเดียวกับ `wyrd-1` (`data/r9dedup.data`) สูตรเดิม เปลี่ยนเฉพาะ `wdl` เทรนครั้งเดียวต่อแถว แข่งกับ `wyrd-1` (engine s11, 600 เกมต่อชุด, `data/book.epd` เล่มเดียว)
-ที่มาและคำสั่งใน `nets/RECORDS.md`
+The same data as `wyrd-1` (`data/r9dedup.data`), the same recipe, changing only `wdl`, one training run per row, played
+against `wyrd-1` (engine s11, 600 games per set, one book `data/book.epd`). Provenance and commands are in
+`nets/RECORDS.md`.
 
-| wdl | net | 10,000 node | 50,000 node |
+| wdl | Net | 10,000 nodes | 50,000 nodes |
 |---:|---|---|---|
-| 0.05 | r10a | −4 ± 24 (ขอบล่าง −28) | −26 ± 23 (−49) |
-| 0.15 | r10b | +12 ± 25 (−13) | +23 ± 25 (−1.5) |
-| 0.1 (เทรนซ้ำ) | r10c | +13 ± 25 (−13) | +27 ± 23 (+4) |
+| 0.05 | r10a | -4 ± 24 (lower bound -28) | -26 ± 23 (-49) |
+| 0.15 | r10b | +12 ± 25 (-13) | +23 ± 25 (-1.5) |
+| 0.1 (retrained) | r10c | +13 ± 25 (-13) | +27 ± 23 (+4) |
 
-**ที่อ่านได้:** ไม่มี net ไหนผ่านเกณฑ์ข้อ 2 ที่ทั้งสองระดับ node (`r10c` ผ่านที่ 50k อย่างเดียว ยังไม่ได้เพิ่มเกมด้วย opening book อื่น) สิ่งสำคัญคือ `r10c` ใช้สูตรเดียวกับ `wyrd-1` ทุกอย่างแต่ได้ +13 / +27 เทียบ `wyrd-1`
-**ความผันผวนของการเทรนซ้ำจึงอยู่ที่ราว 10–25 Elo** ใกล้เคียงกับผลต่างที่วัดในที่นี้ `r10b` (0.15) แยกไม่ออกจากการเทรนซ้ำ และ `r10a` (0.05) ไม่ดีกว่า ค่า 0.1 ยังเป็นค่าที่ใช้ต่อ (D-012)
+**What can be read from it:** no net passes rule 2 at both node levels (`r10c` passes at 50k only; games with another
+opening book were not added). The important point is that `r10c` uses exactly the same recipe as `wyrd-1` yet scores +13 /
++27 against `wyrd-1`, so **the variation from retraining is about 10 to 25 Elo**, close to the differences measured here.
+`r10b` (0.15) cannot be told apart from a retraining, and `r10a` (0.05) is no better. The value 0.1 remains in use (D-012).
 
-**ข้อจำกัด:** เทรนครั้งเดียวต่อค่า, opening book เล่มเดียว, ไม่ได้ลองค่าอื่น (เช่น 0.075, 0.125) และการเปรียบเทียบ net ที่ต่างกันไม่เกิน ~25 Elo ด้วยการเทรนครั้งเดียวสรุปไม่ได้
+**Limits:** one training run per value, one opening book, no other values tried (such as 0.075 or 0.125), and nets that
+differ by no more than about 25 Elo cannot be compared from a single training run.
 
-### 8.5 `wyrd-1-i`: ข้อมูลรอบ 10 มากขึ้นต่อรอบ (`r11a`, `r11b`): รับ `r11a`
+### 8.5 `wyrd-1-i`: more round 10 data per round (`r11a`, `r11b`): `r11a` accepted
 
-ข้อมูลทั้งหมดของ `wyrd-1` + ข้อมูลรอบ 10 ที่ wyrd-1 เล่น 42,000 เกม (4,391,576 ตำแหน่ง ราว 4 เท่าของรอบปกติ) ตัดซ้ำเหลือ 8,795,946 ตำแหน่ง สูตรเทรนเดิม (wdl 0.1) เทรน 2 รอบ
-แข่งกับ `wyrd-1` (engine s11, 600 เกมต่อชุด) ที่มาและคำสั่งใน `nets/RECORDS.md`
+All the `wyrd-1` data plus round 10 data from 42,000 games played by wyrd-1 (4,391,576 positions, about 4x a normal round),
+deduplicated to 8,795,946 positions; the same recipe (wdl 0.1), trained twice. Played against `wyrd-1` (engine s11, 600
+games per set). Provenance and commands are in `nets/RECORDS.md`.
 
-| net | node | book.epd | book2.epd | book3.epd |
+| Net | Nodes | book.epd | book2.epd | book3.epd |
 |---|---:|---|---|---|
 | r11a (= wyrd-1-i) | 10,000 | +85 ± 25 (+63) | +73 ± 26 (+49) | +63 ± 26 (+37) |
 | r11a | 50,000 | +66 ± 24 (+42) | +81 ± 23 (+58) | +67 ± 24 (+43) |
 | r11b | 10,000 | +47 ± 24 (+23) | +70 ± 25 (+45) | +66 ± 23 (+42) |
 | r11b | 50,000 | +61 ± 24 (+38) | +81 ± 24 (+56) | +72 ± 24 (+49) |
 
-(ในวงเล็บคือขอบล่าง) เฉลี่ยสามชุดโดยคำนวณมือ: r11a ≈ +74 ± 14 (10k) และ ≈ +71 ± 14 (50k), r11b ≈ +61 / +72
+(The lower bound is in brackets.) Averaging the three sets by hand: r11a is about +74 ± 14 (10k) and about +71 ± 14 (50k);
+r11b is about +61 / +72.
 
-**ที่อ่านได้:** ผ่านเกณฑ์ข้อ 2 ทั้ง 12 ชุดเมื่อดูเดี่ยว ๆ ต่างจากรอบ wdl (8.4) ที่ไม่มีอะไรผ่าน การเพิ่มข้อมูลมากขึ้นต่อรอบช่วยจริงราว +60 ถึง +75 Elo ซึ่งตอบข้อสงสัยใน ROADMAP ว่า "ข้อมูลมากขึ้นต่อรอบ" ที่ยังไม่เคยลอง
-`r11a` กับ `r11b` ใช้สูตรเดียวกัน ส่วนต่างระหว่างกันคือความผันผวนของการเทรน เจ้าของโครงการเลือก r11a เพราะเฉลี่ยสูงกว่าที่ 10k จึงเป็นตัวที่ดีกว่าจาก 2 ตัว ตัวเลขของมันสูงเกินจริงเล็กน้อย
+**What can be read from it:** all 12 sets pass rule 2 on their own, unlike the wdl round (8.4) where nothing passed. More
+data per round genuinely helps, by about +60 to +75 Elo, which answers the question in the ROADMAP about "more data per
+round", which had not been tried. `r11a` and `r11b` use the same recipe, so the gap between them is training variation. The
+project owner chose r11a because its average is higher at 10k, making it the better of the two; its figure is slightly
+inflated.
 
-**ข้อจำกัด:** เปลี่ยนสองอย่างพร้อมกัน (ปริมาณข้อมูลใหม่ และผู้เล่นที่สร้างข้อมูลเป็น wyrd-1 แทน wyrd-viii) แยกไม่ได้ว่าอย่างไหนให้กำไร ผลเทียบ wyrd-1 เท่านั้น ยังไม่ได้วัด ladder และ Stockfish กับ net นี้
+**Limits:** two things changed at once (the amount of new data, and the data player being wyrd-1 instead of wyrd-viii), so
+it cannot be separated which gave the gain. The result is against wyrd-1 only; the ladder and Stockfish were not measured
+with this net.
 
-### 8.6 `wyrd-1-ii`: ข้อมูลรอบ 11 (`r12a`, `r12b`): รับ `r12a`
+### 8.6 `wyrd-1-ii`: round 11 data (`r12a`, `r12b`): `r12a` accepted
 
-ข้อมูลที่ตัดซ้ำแล้วของ `wyrd-1-i` (8.80M) + ข้อมูลรอบ 11 ที่ wyrd-1-i เล่น 42,000 เกม ตัดซ้ำรวมเหลือ 11,746,246 ตำแหน่ง สูตรเทรนเดิม (wdl 0.1) เทรน 2 รอบ
-แข่งกับ `wyrd-1-i` (engine s11, 600 เกมต่อชุด) ที่มาและคำสั่งใน `nets/RECORDS.md`
+The deduplicated data of `wyrd-1-i` (8.80M) plus round 11 data from 42,000 games played by wyrd-1-i, deduplicated together
+to 11,746,246 positions; the same recipe (wdl 0.1), trained twice. Played against `wyrd-1-i` (engine s11, 600 games per
+set). Provenance and commands are in `nets/RECORDS.md`.
 
-| net | node | book.epd | book2.epd | book3.epd |
+| Net | Nodes | book.epd | book2.epd | book3.epd |
 |---|---:|---|---|---|
 | r12a (= wyrd-1-ii) | 10,000 | +49 ± 24 (+24) | +30 ± 24 (+6) | +42 ± 25 (+17) |
 | r12a | 50,000 | +53 ± 23 (+30) | +43 ± 24 (+19) | +58 ± 22 (+36) |
-| r12b | 10,000 | +14 ± 24 (−10) | +16 ± 23 (−8) | +24 ± 25 (−1) |
+| r12b | 10,000 | +14 ± 24 (-10) | +16 ± 23 (-8) | +24 ± 25 (-1) |
 | r12b | 50,000 | +29 ± 23 (+8) | +50 ± 25 (+25) | +40 ± 24 (+16) |
 
-(ในวงเล็บคือขอบล่าง) เฉลี่ยสามชุดโดยคำนวณมือ: r12a ≈ +40 ± 14 (10k) และ ≈ +51 ± 14 (50k), r12b ≈ +18 / +40 เฉลี่ยของสองการเทรน ≈ **+29 / +45**
+(The lower bound is in brackets.) Averaging the three sets by hand: r12a is about +40 ± 14 (10k) and about +51 ± 14 (50k);
+r12b is about +18 / +40; the average of the two training runs is about **+29 / +45**.
 
-**ที่อ่านได้:** ข้อมูลมากขึ้นต่อรอบยังช่วย แต่น้อยกว่ารอบ 10 (≈ +74 / +71): กำไรลดลง และความผันผวนของการเทรนซ้ำใหญ่ขึ้น (r12a กับ r12b ต่างกันราว 22 Elo ที่ 10k)
-r12b ไม่ผ่านเกณฑ์ข้อ 2 ที่ 10k ทั้งสามชุด ส่วน r12a ผ่านทั้ง 6 ชุด เจ้าของโครงการรับ r12a ซึ่งเป็นตัวที่ดีกว่าจากสอง ตัวเลขของมันจึงสูงเกินจริง ค่าเฉลี่ยของสองรอบ (+29 / +45) เป็นค่าประมาณที่ตรงกว่า
+**What can be read from it:** more data per round still helps, but less than in round 10 (about +74 / +71): the gain is
+shrinking, and the variation between repeated trainings is larger (r12a and r12b differ by about 22 Elo at 10k). r12b fails
+rule 2 at 10k on all three sets, while r12a passes all 6 sets. The project owner accepted r12a, the better of the two, so
+its figure is inflated; the average of the two runs (+29 / +45) is a more faithful estimate.
 
-**ข้อจำกัด:** ผลเทียบ wyrd-1-i เท่านั้น ยังไม่ได้วัด ladder และ Stockfish กับ net นี้ และยังแยกไม่ได้ว่ากำไรมาจากปริมาณหรือจากผู้เล่นที่สร้างข้อมูลแรงขึ้น
+**Limits:** the result is against wyrd-1-i only; the ladder and Stockfish were not measured with this net; and it cannot yet
+be separated whether the gain comes from the amount of data or from the stronger data player.
 
 ---
 
-## 9. ข้อจำกัดที่ต้องระบุเมื่อรายงานผล
+## 9. Limits to state when reporting results
 
-- วัดเทียบกับรุ่นก่อนของโครงการเอง ส่วนเทียบ engine ภายนอกมีเพียง Stockfish จำกัดความแรง (ข้อ 6) ซึ่งเป็นค่าประมาณหยาบ **ยังไม่มี Elo สัมบูรณ์มาตรฐาน**
-- ผลวัดที่ node limit คงที่ (ส่วนใหญ่ 10,000 และ 50,000) ที่ node อื่นผลอาจต่าง และ **ไม่ใช่เวลา** เวลาต่อ node บนบอร์ดจริงต่างจากพีซี
-- opening book สร้างจาก seed เดียว (99) เป็นหลัก
-- ตัวเลขที่รวมหลายชุดเกมเข้าด้วยกันโดยคำนวณเอง (เช่น `r7a` ที่ 50k) เป็นค่าประมาณแบบหยาบ ไม่ใช่ค่าที่ fastchess คำนวณ
+- Measurements are against earlier versions of the project itself. The only outside comparison is a strength-limited
+  Stockfish (section 6), which is a rough estimate. **There is no standard absolute Elo yet.**
+- Results are at fixed node limits (mostly 10,000 and 50,000). At other node counts results may differ, and they are **not
+  time**; the time per node on a real board differs from a PC.
+- The opening book is made mainly from one seed (99).
+- Figures that combine several sets of games by hand calculation (for example `r7a` at 50k) are rough estimates, not values
+  computed by fastchess.
+- Every "equal time" figure in section 7 predates the implementation speed-up of section 7.11; the node counts used then
+  correspond to different times today.
