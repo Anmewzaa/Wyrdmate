@@ -95,6 +95,7 @@ impl Network {
         }
     }
 
+    #[allow(dead_code)]
     fn sub_piece(&self, acc: &mut Accumulator, color: Color, piece: Piece, sq: usize) {
         let (fw, fb) = Self::features(color, piece, sq);
         for (a, &x) in acc.white[..self.hidden].iter_mut().zip(self.weights(fw)) {
@@ -126,7 +127,6 @@ impl Network {
     /// `mv` must be legal. Handles captures, en passant, promotion and castling
     /// (cozy-chess encodes castling as king-takes-own-rook).
     pub fn accumulator_after(&self, acc: &Accumulator, board: &Board, mv: Move) -> Accumulator {
-        let mut next = acc.clone();
         let us = board.side_to_move();
         let them = !us;
         let from = mv.from as usize;
@@ -137,21 +137,59 @@ impl Network {
             // castling: king and rook go to their final squares on the same rank
             let rank = from / 8 * 8;
             let (king_to, rook_to) = if to > from { (rank + 6, rank + 5) } else { (rank + 2, rank + 3) };
-            self.sub_piece(&mut next, us, Piece::King, from);
-            self.sub_piece(&mut next, us, Piece::Rook, to);
-            self.add_piece(&mut next, us, Piece::King, king_to);
-            self.add_piece(&mut next, us, Piece::Rook, rook_to);
-            return next;
+            return self.update(
+                acc,
+                [(us, Piece::King, from), (us, Piece::Rook, to)],
+                [(us, Piece::King, king_to), (us, Piece::Rook, rook_to)],
+            );
         }
 
+        let placed = (us, mv.promotion.unwrap_or(mover), to);
         if let Some(victim) = board.piece_on(mv.to) {
-            self.sub_piece(&mut next, them, victim, to);
+            self.update(acc, [(them, victim, to), (us, mover, from)], [placed])
         } else if mover == Piece::Pawn && from % 8 != to % 8 {
             // en passant: the captured pawn sits beside the mover's origin
-            self.sub_piece(&mut next, them, Piece::Pawn, from / 8 * 8 + to % 8);
+            self.update(acc, [(them, Piece::Pawn, from / 8 * 8 + to % 8), (us, mover, from)], [placed])
+        } else {
+            self.update(acc, [(us, mover, from)], [placed])
         }
-        self.sub_piece(&mut next, us, mover, from);
-        self.add_piece(&mut next, us, mv.promotion.unwrap_or(mover), to);
+    }
+
+    /// `acc` minus the `S` removed pieces plus the `A` added ones, in one pass per view.
+    fn update<const S: usize, const A: usize>(
+        &self,
+        acc: &Accumulator,
+        subs: [(Color, Piece, usize); S],
+        adds: [(Color, Piece, usize); A],
+    ) -> Accumulator {
+        let h = self.hidden;
+        let sub_f = subs.map(|(c, p, sq)| Self::features(c, p, sq));
+        let add_f = adds.map(|(c, p, sq)| Self::features(c, p, sq));
+        let mut next = Accumulator { white: [0; MAX_HIDDEN], black: [0; MAX_HIDDEN] };
+        let sw = sub_f.map(|f| self.weights(f.0));
+        let aw = add_f.map(|f| self.weights(f.0));
+        for i in 0..h {
+            let mut v = acc.white[i];
+            for w in &sw {
+                v -= i32::from(w[i]);
+            }
+            for w in &aw {
+                v += i32::from(w[i]);
+            }
+            next.white[i] = v;
+        }
+        let sb = sub_f.map(|f| self.weights(f.1));
+        let ab = add_f.map(|f| self.weights(f.1));
+        for i in 0..h {
+            let mut v = acc.black[i];
+            for w in &sb {
+                v -= i32::from(w[i]);
+            }
+            for w in &ab {
+                v += i32::from(w[i]);
+            }
+            next.black[i] = v;
+        }
         next
     }
 
